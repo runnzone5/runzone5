@@ -1,4 +1,4 @@
-const CACHE = "rz5-1";
+const CACHE = "rz5-2";
 const FILES = ["./", "index.html", "app.css", "config.js", "js/app.js", "js/api.js", "js/demo.js", "js/util.js", "vendor/supabase.js", "manifest.webmanifest", "icons/icon-192.png"];
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); });
 self.addEventListener("activate", (e) => e.waitUntil(
@@ -17,14 +17,15 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json(); } catch { /* boş bildirim */ }
   e.waitUntil(self.registration.showNotification(d.title || "RunZone5", {
-    body: d.body || "Yeni duyuru var", icon: "icons/icon-192.png", tag: "duyuru-" + (d.id || ""),
+    body: d.body || "Yeni duyuru var", icon: "icons/icon-192.png", tag: "duyuru-" + (d.id || ""), data: d.page === "yonetim" ? "yonetim" : "duyurular",
   }));
 });
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
+  const page = e.notification.data || "duyurular";
   e.waitUntil((async () => {
     const w = (await clients.matchAll({ type: "window", includeUncontrolled: true }))[0];
-    if (w) { w.postMessage("duyurular"); return w.focus(); }
-    return clients.openWindow("./#duyurular");
+    if (w) { w.postMessage(page); return w.focus(); }
+    return clients.openWindow("./#" + page);
   })());
 });
