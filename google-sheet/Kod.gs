@@ -1,0 +1,70 @@
+/**
+ * RunZone5 uygulamasındaki kayıtları bu tabloya kopyalar (tek yönlü).
+ * Kurulum: menüden RunZone5 > Uygulamaya bağla, sonra yönetim panelindeki anahtarı yapıştır.
+ * @OnlyCurrentDoc
+ */
+const ADRES = 'https://hwnwatijpseefgxpejmn.supabase.co/rest/v1/rpc/export_data';
+const ACIK_ANAHTAR = 'sb_publishable_2HFmelHy_Xuvq1WUuEq7tg_5p_M9mcZ'; // herkese açık değer
+const SEKMELER = {
+  uyeler: ['Üyeler', ['Ad Soyad', 'E-posta', 'Grup', 'Durum', 'Vasıf', 'Haftalık hedef km', 'Aylık hedef km', 'Kayıt tarihi']],
+  kosular: ['Koşular', ['Gün', 'Ad Soyad', 'E-posta', 'Km', 'Not']],
+  sureler: ['En iyi süreler', ['Ad Soyad', 'E-posta', 'Mesafe', 'Süre', 'Tarih']],
+  etkinlikler: ['Etkinlik kayıtları', ['Etkinlik', 'Etkinlik zamanı', 'Ad Soyad', 'E-posta', 'Kayıt zamanı']],
+};
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('RunZone5')
+    .addItem('Şimdi güncelle', 'simdiGuncelle')
+    .addItem('Uygulamaya bağla', 'bagla')
+    .addToUi();
+}
+
+function bagla() {
+  const ui = SpreadsheetApp.getUi();
+  const c = ui.prompt('Uygulamaya bağla', 'Uygulamada Yönetim > Özet > Google Sheet bölümündeki anahtarı yapıştır:', ui.ButtonSet.OK_CANCEL);
+  if (c.getSelectedButton() !== ui.Button.OK) return;
+  const anahtar = c.getResponseText().trim();
+  yaz_(getir_(anahtar)); // yanlışsa burada durur, kaydedilmez
+  PropertiesService.getScriptProperties().setProperty('ANAHTAR', anahtar);
+  ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('guncelle').timeBased().everyDays(1).atHour(3).create();
+  ui.alert('Bağlandı. Tablo her gece kendiliğinden güncellenecek.');
+}
+
+function simdiGuncelle() {
+  guncelle();
+  SpreadsheetApp.getActiveSpreadsheet().toast('Tablo güncellendi', 'RunZone5');
+}
+
+function guncelle() {
+  const anahtar = PropertiesService.getScriptProperties().getProperty('ANAHTAR');
+  if (!anahtar) throw new Error('Önce menüden RunZone5 > Uygulamaya bağla adımını yap');
+  yaz_(getir_(anahtar));
+}
+
+function getir_(anahtar) {
+  const r = UrlFetchApp.fetch(ADRES, {
+    method: 'post', contentType: 'application/json', headers: { apikey: ACIK_ANAHTAR },
+    payload: JSON.stringify({ p_key: anahtar }), muteHttpExceptions: true,
+  });
+  if (r.getResponseCode() === 200) return JSON.parse(r.getContentText());
+  if (r.getContentText().indexOf('Anahtar geçersiz') >= 0) throw new Error('Anahtar geçersiz. Uygulamadan yeni anahtar oluşturup yeniden bağla.');
+  throw new Error('Uygulamaya ulaşılamadı (' + r.getResponseCode() + ')');
+}
+
+function yaz_(veri) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(SEKMELER).forEach((k) => {
+    const ad = SEKMELER[k][0], baslik = SEKMELER[k][1];
+    // Üyenin yazdığı metin formül olarak çalışmasın
+    const satir = veri[k].map((s) => s.map((v) => v === null ? '' : typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v));
+    const sh = ss.getSheetByName(ad) || ss.insertSheet(ad);
+    sh.clearContents();
+    sh.getRange(1, 1, satir.length + 1, baslik.length).setValues([baslik].concat(satir));
+    sh.getRange(1, 1, 1, baslik.length).setFontWeight('bold').setBackground('#17181c').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+    sh.autoResizeColumns(1, baslik.length);
+  });
+  const bos = ss.getSheetByName('Sayfa1');
+  if (bos && bos.getLastRow() === 0) ss.deleteSheet(bos);
+}
