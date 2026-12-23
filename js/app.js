@@ -7,6 +7,10 @@ const S = { me: null, week: monday(), member: null, asMember: false, auth: "giri
 let api, actions = {}, token = 0;
 
 const isAdmin = () => S.me?.role === "admin" && !S.asMember;
+const can = (p) => isAdmin() || (!S.asMember && !!S.me?.perms?.includes(p));
+const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Haftalık programı hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef km verme, koşu ve süreleri düzeltme"] };
+const PRESETS = { "Yönetici": Object.keys(PERMS), "Antrenör": ["program", "hedefler"], "Etkinlik sorumlusu": ["etkinlikler", "duyurular"], "Kaptan": [] };
+const vasif = (x) => x.role === "admin" ? "Admin" : x.title || "Üye";
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const pushable = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -58,7 +62,7 @@ function boardView(d, own) {
       <p>Bu hafta</p><h1>${num(wk)}<small>${gw ? html` / ${num(gw)} km` : " km"}</small></h1>${zones(wk, gw)}
       <p>${rest(wk, gw)}</p>
       <div class="month"><span>Bu ay <b>${num(mo)}${gm ? html` / ${num(gm)}` : ""} km</b></span><span>${rest(mo, gm)}</span></div>
-      <button class="btn" ${act("run")}>Koşu ekle</button>
+      ${(own || can("hedefler")) && html`<button class="btn" ${act("run")}>Koşu ekle</button>`}
     </div></section>
     <section class="in"><h2>En iyi süreler</h2><div class="bests">${Object.entries(DIST).map(([k, [name, km]]) => {
       const b = d.bests.find((x) => x.distance === k);
@@ -118,7 +122,7 @@ const views = {
   },
   async program() {
     let list = await api.sessions(S.week, addDays(S.week, 6));
-    if (S.me.role === "admin" && !isAdmin()) list = list.filter((s) => !s.group_name || s.group_name === S.me.group_name);
+    if (!can("program") || S.me.role === "admin") list = list.filter((s) => !s.group_name || s.group_name === S.me.group_name);
     return html`<section class="in"><h1>Haftalık program</h1>${weekNav()}${sessionList(list)}</section>`;
   },
   async etkinlikler() {
@@ -139,26 +143,28 @@ const views = {
     const active = m.filter((x) => x.status === "active"), pend = m.filter((x) => x.status === "pending"), tot = {};
     km.forEach((r) => { tot[r.user_id] = (tot[r.user_id] || 0) + +r.km; });
     memberActions(m);
+    actions.sheetKey = () => ask("Bağlantı anahtarı", "Yeni anahtar oluşturulunca önceki anahtar çalışmaz, tabloyu yeniden bağlaman gerekir.", "Anahtar oluştur", async () => { const k = await api.newExportKey(); openSheet("Bağlantı anahtarı", html`<p>Bu anahtarla tüm üye kayıtları okunabilir. Yalnızca kendi tablona yapıştır, kimseyle paylaşma.</p><p class="code">${k}</p><button type="button" class="btn" ${act("copy", k)}>Kopyala</button>`); });
     const g = (x) => +(x.goals.find((y) => y.period === "week")?.km || 0), hit = active.filter((x) => g(x) && (tot[x.id] || 0) >= g(x)).length;
     const sched = an.filter((a) => new Date(a.publish_at) > new Date()), up = ev.filter((e) => new Date(e.starts_at) > new Date());
     return html`<section class="in">${adminNav("yonetim")}<h1>Özet</h1><div class="stats"><div><strong>${active.length}</strong>aktif üye</div><div><strong>${num(Object.values(tot).reduce((a, b) => a + b, 0))}</strong>km bu hafta</div><div><strong>${hit}</strong>üye hedefini tuttu</div></div>
       <h2>Onay bekleyenler</h2>${pend.length ? html`<ul class="rows">${pend.map((x) => html`<li class="pend"><div><strong>${x.full_name}</strong><span>${x.email}</span></div><button class="btn" ${act("approve", x.id)}>Onayla</button><button class="btn ghost" ${act("delMember", x.id)}>Reddet</button></li>`)}</ul>` : empty("Bekleyen üyelik yok.")}
       <h2>Bu hafta kim ne kadar koştu</h2><div class="bars wide">${active.map((x) => [x, tot[x.id] || 0]).sort((a, b) => b[1] - a[1]).map(([x, k]) => html`<div><span>${x.full_name}</span><i><b style="width:${Math.min(1, g(x) ? k / g(x) : 0) * 100}%"></b></i><strong>${num(k)}${g(x) ? ` / ${num(g(x))}` : ""} km</strong></div>`)}</div>
-      <h2>Yaklaşan</h2><ul class="rows plain">${up.slice(0, 4).map((e) => html`<li><strong>${e.title}</strong><span>${when(e.starts_at)} · ${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""} kişi</span></li>`)}${sched.map((a) => html`<li><strong>${a.title}</strong><span>Planlı duyuru · ${when(a.publish_at)}</span></li>`)}</ul>${!up.length && !sched.length ? empty("Planlı etkinlik veya duyuru yok.") : ""}</section>`;
+      <h2>Yaklaşan</h2><ul class="rows plain">${up.slice(0, 4).map((e) => html`<li><strong>${e.title}</strong><span>${when(e.starts_at)} · ${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""} kişi</span></li>`)}${sched.map((a) => html`<li><strong>${a.title}</strong><span>Planlı duyuru · ${when(a.publish_at)}</span></li>`)}</ul>${!up.length && !sched.length ? empty("Planlı etkinlik veya duyuru yok.") : ""}
+      ${isAdmin() && html`<h2>Google Sheet kopyası</h2><p class="hint">Üyeler, koşular, süreler ve etkinlik kayıtları her gece tablona yazılır. Bağlamak için anahtar oluşturup tablodaki RunZone5 &gt; Uygulamaya bağla penceresine yapıştır.</p><button class="btn ghost" ${act("sheetKey")}>Bağlantı anahtarı oluştur</button>`}</section>`;
   },
   async "yonetim-uyeler"() {
     const m = await api.members(); memberActions(m);
     if (S.member) {
       const x = m.find((y) => y.id === S.member);
-      if (x) { const d = await api.board(x.id, boardFrom()); boardActions(d, x.id); goalActions(m);
-        return html`<section class="in">${adminNav("yonetim-uyeler")}<button class="link" ${act("back")}>‹ Tüm üyeler</button><h1>${x.full_name}</h1><p class="meta">${x.email} · ${x.role === "admin" ? "Yönetici" : "Üye"} · ${STATUS[x.status]}${x.group_name ? ` · ${x.group_name} grubu` : ""}</p><div class="btns"><button class="btn" ${act("member", x.id)}>Üyeyi düzenle</button><button class="btn ghost" ${act("goal", x.id)}>Hedef ver</button></div></section>${boardView(d, false)}`; }
+      if (x) { const d = await api.board(x.id, boardFrom()); if (can("hedefler")) boardActions(d, x.id); goalActions(m); roleActions(m);
+        return html`<section class="in">${adminNav("yonetim-uyeler")}<button class="link" ${act("back")}>‹ Tüm üyeler</button><h1>${x.full_name}</h1><p class="meta">${x.email} · ${vasif(x)} · ${STATUS[x.status]}${x.group_name ? ` · ${x.group_name} grubu` : ""}</p><div class="btns">${manage(x) && html`<button class="btn" ${act("member", x.id)}>Üyeyi düzenle</button>`}${isAdmin() && x.role !== "admin" && x.status === "active" && html`<button class="btn ghost" ${act("role", x.id)}>Vasıf ve izin</button>`}${can("hedefler") && html`<button class="btn ghost" ${act("goal", x.id)}>Hedef ver</button>`}${x.role === "member" && manage(x) && html`<button class="btn ghost" ${act("resetPw", x.id)}>Şifre sıfırla</button>`}</div></section>${boardView(d, false)}`; }
       S.member = null;
     }
-    return html`<section class="in">${adminNav("yonetim-uyeler")}<h1>Üyeler</h1><label class="search">Üye ara<input id="q" type="search" value="${S.q}" placeholder="İsim, e-posta veya grup"></label><ul class="rows" id="mlist">${m.map((x) => html`<li data-s="${[x.full_name, x.email, x.group_name].join(" ").toLocaleLowerCase("tr")}"><button ${act("openMember", x.id)}><strong>${x.full_name}</strong><span>${[x.role === "admin" && "Yönetici", x.group_name && x.group_name + " grubu", x.email].filter(Boolean).join(" · ")}</span>${x.status !== "active" && html`<em class="tag">${STATUS[x.status]}</em>`}</button></li>`)}</ul><button class="btn ghost" ${act("exportMembers")}>Listeyi Excel'e aktar</button></section>`;
+    return html`<section class="in">${adminNav("yonetim-uyeler")}<h1>Üyeler</h1><label class="search">Üye ara<input id="q" type="search" value="${S.q}" placeholder="İsim, e-posta veya grup"></label><ul class="rows" id="mlist">${m.map((x) => html`<li data-s="${[x.full_name, x.email, x.group_name].join(" ").toLocaleLowerCase("tr")}"><button ${act("openMember", x.id)}><strong>${x.full_name}</strong><span>${[vasif(x) !== "Üye" && vasif(x), x.group_name && x.group_name + " grubu", x.email].filter(Boolean).join(" · ")}</span>${x.status !== "active" && html`<em class="tag">${STATUS[x.status]}</em>`}</button></li>`)}</ul><button class="btn ghost" ${act("exportMembers")}>Listeyi Excel'e aktar</button></section>`;
   },
   async "yonetim-program"() {
-    const [list, prev, m] = await Promise.all([api.sessions(S.week, addDays(S.week, 6)), api.sessions(addDays(S.week, -7), addDays(S.week, -1)), api.members()]);
-    const edit = (s) => openSheet(s.id ? "Antrenmanı düzenle" : "Antrenman ekle", html`${field("Başlık", "title", s.title, html`maxlength="120" placeholder="Uzun koşu 16 km" autofocus`)}<div class="two">${field("Gün", "day", s.day, T("date"))}${field("Saat", "start_time", s.start_time?.slice(0, 5), T("time"))}</div>${field("Buluşma yeri", "place", s.place, html`maxlength="200"`)}${select("Kimler görsün", "group_name", [["", "Herkes"], ...groups(m, s.group_name).map((g) => [g, g + " grubu"])], s.group_name || "")}${area("Açıklama", "detail", s.detail)}`, {
+    const [list, prev, m] = await Promise.all([api.sessions(S.week, addDays(S.week, 6)), api.sessions(addDays(S.week, -7), addDays(S.week, -1)), api.groups()]);
+    const edit = (s) => openSheet(s.id ? "Antrenmanı düzenle" : "Antrenman ekle", html`${field("Başlık", "title", s.title, html`maxlength="120" placeholder="Uzun koşu 16 km" autofocus`)}<div class="two">${field("Gün", "day", s.day, T("date"))}${field("Saat", "start_time", s.start_time?.slice(0, 5), T("time"))}</div>${field("Buluşma yeri", "place", s.place, html`maxlength="200"`)}${select("Kimler görsün", "group_name", [["", "Herkes"], ...[...new Set([...m, s.group_name].filter(Boolean))].map((g) => [g, g + " grubu"])], s.group_name || "")}${area("Açıklama", "detail", s.detail)}`, {
       extra: s.id && html`<button type="button" class="btn ghost" ${act("delSession", s.id)}>Sil</button>`,
       submit: async (v) => { await api.saveSession({ id: s.id, title: need(v.title.trim(), "Başlık yaz"), day: need(v.day, "Günü seç"), start_time: v.start_time || null, place: v.place.trim(), detail: v.detail.trim(), group_name: v.group_name || null }); await done("Program kaydedildi"); },
     });
@@ -219,25 +225,51 @@ const views = {
     const g = (x, p) => { const y = x.goals.find((z) => z.period === p); return y ? num(+y.km) : "–"; };
     return html`<section class="in">${adminNav("yonetim-hedefler")}<h1>Hedef km</h1><p class="hint">Hedef, sen değiştirene kadar her hafta ve her ay geçerli kalır.</p><button class="btn" ${act("goal")}>Toplu hedef ver</button><table><thead><tr><th>Üye</th><th>Hafta</th><th>Ay</th><th></th></tr></thead><tbody>${m.map((x) => html`<tr><td>${x.full_name}</td><td>${g(x, "week")}</td><td>${g(x, "month")}</td><td><button class="link" ${act("goal", x.id)} aria-label="${x.full_name} hedefini değiştir">Değiştir</button></td></tr>`)}</tbody></table></section>`;
   },
+  async "yonetim-yetkiler"() {
+    const m = (await api.members()).filter((x) => x.status === "active"); roleActions(m);
+    const staff = m.filter((x) => x.role === "admin" || x.title || x.perms.length).sort((a, b) => (b.role === "admin") - (a.role === "admin"));
+    return html`<section class="in">${adminNav("yonetim-yetkiler")}<h1>Yetkiler</h1><p class="hint">Admin her şeyi yönetir ve vasıfları yalnızca o verir. Diğerleri panelde yalnızca izin verdiğin bölümleri görür.</p><button class="btn" ${act("role")}>Vasıf ver</button><ul class="rows">${staff.map((x) => { const t = html`<strong>${x.full_name}</strong><span>${x.role === "admin" ? "Tüm yetkiler" : x.perms.length ? x.perms.map((p) => PERMS[p][0]).join(", ") : "Yalnızca unvan, panel izni yok"}</span><em class="tag">${vasif(x)}</em>`; return html`<li>${x.role === "admin" ? html`<div class="fixed">${t}</div>` : html`<button ${act("role", x.id)}>${t}</button>`}</li>`; })}</ul></section>`;
+  },
 };
+const manage = (x) => isAdmin() || (can("uyeler") && x.role !== "admin" && !x.perms.length);
 const STATUS = { pending: "Onay bekliyor", active: "Aktif", frozen: "Dondurulmuş" };
 const groups = (m, extra) => [...new Set([...m.map((x) => x.group_name), extra].filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
-const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"]];
-const adminNav = (cur) => html`<nav class="sub" aria-label="Yönetim bölümleri">${ADMIN.map(([k, t]) => html`<a href="#${k}" ${k === cur ? html`aria-current="page"` : ""}>${t}</a>`)}</nav>`;
+const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-yetkiler", "Yetkiler"]];
+const need_ = { yonetim: "uyeler" };
+const sections = () => ADMIN.filter(([k]) => k === "yonetim-yetkiler" ? isAdmin() : k === "yonetim-uyeler" ? can("uyeler") || can("hedefler") : can(need_[k] || k.slice(8)));
+const adminNav = (cur) => html`<nav class="sub" aria-label="Yönetim bölümleri">${sections().map(([k, t]) => html`<a href="#${k}" ${k === cur ? html`aria-current="page"` : ""}>${t}</a>`)}</nav>`;
 
+function roleActions(m) {
+  actions.role = (id) => {
+    const x = m.find((y) => y.id === id), people = m.filter((y) => y.role !== "admin" && y.status === "active").sort((a, b) => a.full_name.localeCompare(b.full_name, "tr"));
+    if (!people.length) return toast("Önce bir üyeyi onayla", true);
+    openSheet(x ? x.full_name : "Vasıf ver", html`${!x && select("Kime", "who", people.map((y) => [y.id, y.full_name + (y.title ? ` (${y.title})` : "")]), people[0].id)}<div class="chips">${Object.keys(PRESETS).map((p) => html`<button type="button" ${act("preset", p)}>${p}</button>`)}</div>${field("Vasıf", "title", x?.title, html`maxlength="40" placeholder="Yönetici"`, "Hazır birini seç veya kendin yaz.")}<fieldset><legend>Panelde neleri yönetebilir?</legend>${Object.entries(PERMS).map(([k, [n, d]]) => html`<label class="check"><input type="checkbox" name="perm" value="${k}" ${x?.perms.includes(k) ? html`checked` : ""}><span>${n}<small>${d}</small></span></label>`)}</fieldset>`, {
+      extra: x && (x.title || x.perms.length) && html`<button type="button" class="btn ghost" ${act("clearRole", x.id)}>Vasfı kaldır</button>`,
+      submit: async (v, f) => {
+        const t = v.title.trim(), perms = [...f.querySelectorAll("[name=perm]:checked")].map((c) => c.value);
+        if (t.length < 2) throw new Error("Vasıf adını yaz");
+        if (t.toLocaleLowerCase("tr") === "admin") throw new Error("Admin yalnızca sensin, başka bir vasıf adı yaz");
+        await api.setRole(x?.id || v.who, t, perms); await done("Vasıf kaydedildi");
+      },
+    });
+  };
+  actions.preset = (p) => { $("[name=title]", sheet).value = p; sheet.querySelectorAll("[name=perm]").forEach((c) => { c.checked = PRESETS[p].includes(c.value); }); };
+  actions.clearRole = async (id) => { await api.setRole(id, "", []); await done("Vasıf kaldırıldı"); };
+}
 function memberActions(m) {
   actions.openMember = async (id) => { S.member = id; await render(); scrollTo(0, 0); };
   actions.back = async () => { S.member = null; await render(); };
   actions.approve = async (id) => { await api.updateMember({ ...m.find((x) => x.id === id), status: "active" }); toast("Üye onaylandı"); await render(); };
   actions.member = (id) => {
     const x = m.find((y) => y.id === id);
-    openSheet("Üyeyi düzenle", html`${field("Ad soyad", "full_name", x.full_name, html`maxlength="80"`)}${field("Grup", "group_name", x.group_name, html`maxlength="40" list="gl"`, "Aynı adı yazdığın üyeler aynı grupta olur.")}<datalist id="gl">${groups(m).map((g) => html`<option value="${g}">`)}</datalist>${select("Durum", "status", Object.entries(STATUS), x.status)}${select("Yetki", "role", [["member", "Üye"], ["admin", "Yönetici"]], x.role)}`, {
-      extra: html`<button type="button" class="btn ghost" ${act("delMember", id)}>Sil</button>`,
+    openSheet("Üyeyi düzenle", html`${field("Ad soyad", "full_name", x.full_name, html`maxlength="80"`)}${field("Grup", "group_name", x.group_name, html`maxlength="40" list="gl"`, "Aynı adı yazdığın üyeler aynı grupta olur.")}<datalist id="gl">${groups(m).map((g) => html`<option value="${g}">`)}</datalist>${select("Durum", "status", Object.entries(STATUS), x.status)}`, {
+      extra: x.role !== "admin" && html`<button type="button" class="btn ghost" ${act("delMember", id)}>Sil</button>`,
       submit: async (v) => { if (v.full_name.trim().length < 2) throw new Error("Ad soyad yaz"); await api.updateMember({ id, ...v, full_name: v.full_name.trim(), group_name: v.group_name.trim() }); await done("Üye güncellendi"); },
     });
   };
   actions.delMember = (id) => ask("Üyeyi sil", `${m.find((x) => x.id === id).full_name} hesabı, koşuları ve süreleriyle silinir. Geri alınamaz.`, "Sil", async () => { await api.delMember(id); S.member = null; await done("Üye silindi"); });
-  actions.exportMembers = () => download("uyeler.csv", [["Ad Soyad", "E-posta", "Grup", "Durum", "Yetki", "Haftalık hedef", "Aylık hedef"], ...m.map((x) => [x.full_name, x.email, x.group_name, STATUS[x.status], x.role === "admin" ? "Yönetici" : "Üye", ...["week", "month"].map((p) => { const g = x.goals.find((y) => y.period === p); return g ? num(+g.km) : ""; })])]);
+  actions.resetPw = (id) => { const x = m.find((y) => y.id === id); ask("Şifreyi sıfırla", `${x.full_name} için geçici şifre oluşturulacak. Eski şifresi geçersiz olur, açık oturumları kapanır.`, "Geçici şifre oluştur", async () => { const p = await api.resetPassword(id); openSheet("Geçici şifre", html`<p>${x.full_name} kişisine yalnızca kendisinin göreceği şekilde ilet. Girince yeni şifre belirlemesi istenecek. Bu pencere kapanınca şifre bir daha gösterilmez.</p><p class="code">${p}</p><button type="button" class="btn" ${act("copy", p)}>Kopyala</button>`); }); };
+  actions.exportMembers = () => download("uyeler.csv", [["Ad Soyad", "E-posta", "Grup", "Durum", "Vasıf", "Haftalık hedef", "Aylık hedef"], ...m.map((x) => [x.full_name, x.email, x.group_name, STATUS[x.status], vasif(x), ...["week", "month"].map((p) => { const g = x.goals.find((y) => y.period === p); return g ? num(+g.km) : ""; })])]);
 }
 function goalActions(m) {
   actions.goal = (id) => {
@@ -287,9 +319,11 @@ const common = {
   async pushOff() { await unsubscribe(); store.set("rz5-push", "off"); sheet.close(); toast("Bildirimler kapatıldı"); },
   async profile() {
     const on = !api.demo && pushable() && Notification.permission === "granted" && store.get("rz5-push") !== "off";
-    openSheet(S.me.full_name, html`<p class="meta">${S.me.email}${S.me.group_name ? ` · ${S.me.group_name} grubu` : ""}</p><button type="button" class="btn ghost" ${act(on ? "pushOff" : "push")}>${on ? "Bildirimleri kapat" : "Bildirimleri aç"}</button>${ios && !standalone() && html`<p class="hint">iPhone'da bildirim için: Paylaş, Ana Ekrana Ekle, sonra uygulamayı oradan aç.</p>`}<button type="button" class="btn ghost" ${act("logout")}>Çıkış yap</button>${S.me.role !== "admin" && html`<button type="button" class="link" ${act("delMe")}>Hesabımı sil</button>`}`);
+    openSheet(S.me.full_name, html`<p class="meta">${vasif(S.me)} · ${S.me.email}${S.me.group_name ? ` · ${S.me.group_name} grubu` : ""}</p><button type="button" class="btn ghost" ${act(on ? "pushOff" : "push")}>${on ? "Bildirimleri kapat" : "Bildirimleri aç"}</button>${ios && !standalone() && html`<p class="hint">iPhone'da bildirim için: Paylaş, Ana Ekrana Ekle, sonra uygulamayı oradan aç.</p>`}<button type="button" class="btn ghost" ${act("changePw")}>Şifremi değiştir</button><button type="button" class="btn ghost" ${act("logout")}>Çıkış yap</button>${S.me.role !== "admin" && html`<button type="button" class="link" ${act("delMe")}>Hesabımı sil</button>`}`);
   },
-  async logout() { if (!api.demo) await unsubscribe().catch(() => {}); await api.signOut(); sheet.close(); S.me = null; S.member = null; await render(); },
+  changePw: () => openSheet("Şifremi değiştir", pwField("Yeni şifre", "new-password"), { submit: async (v) => { checkPw(v.password); await api.changePassword(v.password); await done("Şifren değişti"); } }),
+  async copy(v) { await navigator.clipboard.writeText(v); toast("Kopyalandı"); },
+  async logout() { if (!api.demo) await unsubscribe().catch(() => {}); await api.signOut(); sheet.close(); S.me = null; S.member = null; S.auth = "giris"; await render(); },
   delMe: () => ask("Hesabını sil", "Koşuların, sürelerin ve kayıtların silinir. Geri alınamaz.", "Hesabımı sil", async () => { await api.delMember(S.me.id); await common.logout(); }),
   async asMember() { S.asMember = !S.asMember; if (S.asMember && location.hash.startsWith("#yonetim")) location.hash = "pano"; else await render(); },
   async auth(v) { S.auth = v; await render(); },
@@ -297,26 +331,28 @@ const common = {
 };
 
 // Giriş -----------------------------------------------------------------------
+const pwField = (l, a) => field(l, "password", "", html`type="password" autocomplete="${a}" minlength="8" required`, a === "new-password" && "En az 8 karakter");
+const checkPw = (p) => { if (p.length < 8) throw new Error("Şifre en az 8 karakter olmalı"); };
 function authView() {
-  const m = S.auth, em = field("E-posta", "email", S.email, html`type="email" autocomplete="email" required`), pw = (l, a) => field(l, "password", "", html`type="password" autocomplete="${a}" minlength="8" required`, a === "new-password" && "En az 8 karakter");
+  const m = S.auth, em = field("E-posta", "email", S.email, html`type="email" autocomplete="email" required`), pw = pwField;
   const F = {
     giris: ["Giriş yap", html`${em}${pw("Şifre", "current-password")}`, html`<button class="link" type="button" ${act("auth", "kayit")}>Üye değil misin? Kayıt ol</button><button class="link" type="button" ${act("auth", "unuttum")}>Şifremi unuttum</button>`],
     kayit: ["Kayıt ol", html`${field("Ad soyad", "name", "", html`autocomplete="name" maxlength="80" required`)}${em}${pw("Şifre", "new-password")}`, html`<button class="link" type="button" ${act("auth", "giris")}>Zaten üyeyim</button>`],
-    unuttum: ["Kod gönder", em, html`<button class="link" type="button" ${act("auth", "giris")}>Girişe dön</button>`],
-    kod: ["Şifreyi değiştir", html`<p>${S.email} adresine gelen kodu yaz.</p>${field("Kod", "code", "", html`inputmode="numeric" autocomplete="one-time-code" required`)}${pw("Yeni şifre", "new-password")}`, html`<button class="link" type="button" ${act("auth", "unuttum")}>Yeni kod iste</button>`],
+    unuttum: [null, html`<h2>Şifreni mi unuttun?</h2><p>Grup yöneticine yaz, sana geçici bir şifre versin. Onunla girince kendi yeni şifreni belirlersin.</p>`, html`<button class="btn" type="button" ${act("auth", "giris")}>Girişe dön</button>`],
+    yeni: ["Kaydet ve devam et", html`<h2>Yeni şifreni belirle</h2><p>Geçici şifreyle giriş yaptın. Devam etmek için kendi şifreni yaz.</p>${pw("Yeni şifre", "new-password")}`, html`<button class="link" type="button" ${act("logout")}>Çıkış yap</button>`],
   }[m];
-  return html`<main class="auth"><div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span><h1>RunZone5</h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p><button class="btn">${F[0]}</button>${F[2]}</form></main>`;
+  return html`<main class="auth"><div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span><h1>RunZone5</h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p>${F[0] && html`<button class="btn">${F[0]}</button>`}${F[2]}</form></main>`;
 }
 async function submitAuth(f) {
   const v = Object.fromEntries(new FormData(f)), b = $(".btn", f), err = $(".err", f);
-  v.email = (v.email || S.email || "").trim(); S.email = v.email; b.disabled = true; err.textContent = "";
+  b.disabled = true; err.textContent = "";
   try {
+    if (S.auth === "yeni") { checkPw(v.password); await api.changePassword(v.password); S.auth = "giris"; S.me = await api.me(); await render(); toast("Şifren değişti"); return syncPush(); }
+    v.email = (v.email || "").trim(); S.email = v.email;
     if (!/^\S+@\S+\.\S+$/.test(v.email)) throw new Error("E-posta adresini yaz");
-    if ("password" in v && v.password.length < 8) throw new Error("Şifre en az 8 karakter olmalı");
+    checkPw(v.password);
     if (S.auth === "giris") await api.signIn(v.email, v.password);
-    else if (S.auth === "kayit") { if (v.name.trim().length < 2) throw new Error("Ad soyad yaz"); await api.signUp(v.name.trim(), v.email, v.password); }
-    else if (S.auth === "unuttum") { await api.resetRequest(v.email); S.auth = "kod"; return await render(); }
-    else await api.resetConfirm(v.email, v.code.trim(), v.password);
+    else { if (v.name.trim().length < 2) throw new Error("Ad soyad yaz"); await api.signUp(v.name.trim(), v.email, v.password); }
     S.auth = "giris"; S.me = await api.me(); await render(); syncPush();
   } catch (x) { err.textContent = x.message; } finally { b.disabled = false; }
 }
@@ -330,13 +366,15 @@ async function render() {
   if (S.me.status !== "active") {
     actions = {}; app.innerHTML = html`<main class="auth"><div class="brand"><h1>${S.me.status === "pending" ? "Onay bekleniyor" : "Üyeliğin dondurulmuş"}</h1><p>${S.me.status === "pending" ? "Kaydın yöneticiye ulaştı. Onaylanınca program ve etkinlikler açılacak." : "Yeniden açmak için yöneticine yaz."}</p></div><div class="fields"><button class="btn" ${act("recheck")}>Tekrar kontrol et</button><button class="btn ghost" ${act("logout")}>Çıkış yap</button></div></main>`; return;
   }
-  let r = location.hash.slice(1); if (!Object.hasOwn(views, r) || (r.startsWith("yonetim") && !isAdmin())) r = "pano";
+  if (S.me.must_change_password) { actions = {}; S.auth = "yeni"; app.innerHTML = authView(); return; }
+  let r = location.hash.slice(1); if (!Object.hasOwn(views, r) || (r.startsWith("yonetim") && !sections().length)) r = "pano";
+  if (r.startsWith("yonetim") && !sections().some(([k]) => k === r)) r = sections()[0][0];
   if (r !== "yonetim-uyeler") S.member = null;
   const old = actions; actions = {}; let body;
   try { body = await views[r](); } catch (x) { console.error(x); body = html`<section class="in">${empty(x.message)}<button class="btn" ${act("retry")}>Tekrar dene</button></section>`; actions.retry = render; }
   if (t !== token) { if (!Object.keys(actions).length) actions = old; return; }
-  const tabs = isAdmin() ? [...TABS, ADM] : TABS, sx = $(".sub")?.scrollLeft || 0;
-  app.innerHTML = html`${api.demo && html`<div class="demo"><span>Demo: örnek veriler, yenileyince sıfırlanır</span><button ${act("asMember")}>${S.asMember ? "Yönetici ol" : "Üye gözüyle bak"}</button></div>`}
+  const tabs = sections().length ? [...TABS, ADM] : TABS, sx = $(".sub")?.scrollLeft || 0;
+  app.innerHTML = html`${api.demo && html`<div class="demo"><span>Demo: örnek veriler, yenileyince sıfırlanır</span><button ${act("asMember")}>${S.asMember ? "Admin ol" : "Üye gözüyle bak"}</button></div>`}
     <header class="top"><div class="in"><strong>RunZone5</strong><button class="me" ${act("profile")} aria-label="Profil ve ayarlar">${S.me.full_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("")}</button></div></header>
     <main class="${r}">${body}</main>
     <nav class="tabs" aria-label="Ana menü">${tabs.map(([k, n, p]) => html`<a href="#${k}" ${(k === "yonetim" ? r.startsWith(k) : r === k) ? html`aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}${k === "duyurular" && S.unread && html`<i class="dot" aria-label="okunmamış"></i>`}</a>`)}</nav>`;
@@ -368,7 +406,7 @@ function syncPush() { if (!api.demo && S.me?.status === "active" && pushable() &
   try {
     if (live && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(console.error);
-      navigator.serviceWorker.addEventListener("message", (e) => { if (e.data === "duyurular") { if (location.hash === "#duyurular") render(); else location.hash = "duyurular"; } });
+      navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim"].includes(e.data)) { if (location.hash === "#" + e.data) render(); else location.hash = e.data; } });
     }
     api = await (await import(live ? "./api.js" : "./demo.js")).create();
     S.me = await api.me(); await render(); syncPush();

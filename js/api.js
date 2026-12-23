@@ -27,8 +27,7 @@ export async function create() {
     async signUp(full_name, email, password) { const d = ok(await sb.auth.signUp({ email, password, options: { data: { full_name } } })); if (!d.session) throw new Error("Kayıt alındı. E-postana gelen bağlantıyla doğrula, sonra giriş yap"); },
     async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); },
     async signOut() { await sb.auth.signOut({ scope: "local" }); },
-    async resetRequest(email) { ok(await sb.auth.resetPasswordForEmail(email)); },
-    async resetConfirm(email, token, password) { ok(await sb.auth.verifyOtp({ email, token, type: "recovery" })); ok(await sb.auth.updateUser({ password })); },
+    async changePassword(password) { ok(await sb.auth.updateUser({ password })); ok(await sb.rpc("password_changed")); },
 
     sessions: async (from, to) => ok(await sb.from("sessions").select("*").gte("day", from).lte("day", to).order("day").order("start_time")),
     saveSession: save("sessions"), delSession: del("sessions"),
@@ -59,8 +58,12 @@ export async function create() {
       : sb.from("goals").delete().in("user_id", users).eq("period", period))),
 
     members: async () => ok(await sb.from("profiles").select("*,goals(period,km)").order("full_name")),
-    updateMember: async (m) => ok(await sb.rpc("admin_update_member", { p_id: m.id, p_name: m.full_name, p_role: m.role, p_status: m.status, p_group: m.group_name || "" })),
+    updateMember: async (m) => ok(await sb.rpc("admin_update_member", { p_id: m.id, p_name: m.full_name, p_status: m.status, p_group: m.group_name || "" })),
+    setRole: async (id, title, perms) => ok(await sb.rpc("admin_set_role", { p_id: id, p_title: title, p_perms: perms })),
+    groups: async () => ok(await sb.rpc("list_groups")),
     delMember: async (id) => ok(await sb.rpc("delete_member", { p_id: id })),
+    resetPassword: async (id) => ok(await sb.rpc("admin_reset_password", { p_id: id })),
+    newExportKey: async () => ok(await sb.rpc("admin_new_export_key")),
     weekKm: async (from) => ok(await sb.from("runs").select("user_id,km").gte("day", from).limit(5000)),
 
     savePush: async (s) => ok(await sb.rpc("save_push", { p_endpoint: s.endpoint, p_p256dh: s.keys.p256dh, p_auth: s.keys.auth })),

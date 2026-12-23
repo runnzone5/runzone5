@@ -3,7 +3,7 @@ import { addDays, isoDay, monday, fromInput } from "./util.js";
 export async function create() {
   const today = isoDay(), mon = monday(); let n = 100; const id = () => ++n;
   const people = [["Deniz Örnek", "admin", "active", "Hızlı"], ["Ada Örnek", "member", "active", "Hızlı"], ["Bora Örnek", "member", "active", "Başlangıç"], ["Ceren Örnek", "member", "active", "Başlangıç"], ["Emre Örnek", "member", "frozen", ""], ["Selin Örnek", "member", "pending", ""]]
-    .map(([full_name, role, status, group_name], i) => ({ id: "u" + i, full_name, role, status, group_name, email: `uye${i}@example.com`, created_at: fromInput(addDays(today, -i * 9) + "T10:00") }));
+    .map(([full_name, role, status, group_name], i) => ({ id: "u" + i, title: i === 1 ? "Antrenör" : null, perms: i === 1 ? ["program", "hedefler"] : [], full_name, role, status, group_name, email: `uye${i}@example.com`, created_at: fromInput(addDays(today, -i * 9) + "T10:00") }));
   const S = (d, start_time, title, detail, place, group_name = null) => ({ id: id(), day: d, start_time, title, detail, place, group_name });
   const week = (m) => [
     S(addDays(m, 1), "19:30", "İnterval 6 x 800 m", "2 km ısınma, 6 tekrar, aralarda 400 m yavaş koşu.", "Stadyum girişi", "Hızlı"),
@@ -36,7 +36,7 @@ export async function create() {
     demo: true,
     me: async () => signed ? copy(me) : null,
     signUp: async () => { signed = true; }, signIn: async () => { signed = true; }, signOut: async () => { signed = false; },
-    resetRequest: async () => {}, resetConfirm: async () => { signed = true; },
+    changePassword: async () => {}, resetPassword: async () => "ornek23456", newExportKey: async () => "demo-anahtari",
     sessions: async (a, b) => copy(db.sessions.filter((s) => s.day >= a && s.day <= b).sort((x, y) => (x.day + x.start_time < y.day + y.start_time ? -1 : 1))),
     saveSession: save("sessions"), delSession: del("sessions"), addSessions: async (r) => { r.forEach((x) => db.sessions.push({ id: id(), ...x })); },
     announcements: async () => copy(db.announcements.sort(by("publish_at")).reverse()),
@@ -53,8 +53,10 @@ export async function create() {
     delBest: async (u, d) => { db.bests = db.bests.filter((x) => !(x.user_id === u && x.distance === d)); },
     setGoal: async (us, period, km) => { db.goals = db.goals.filter((g) => !(us.includes(g.user_id) && g.period === period)); if (km) us.forEach((user_id) => db.goals.push({ user_id, period, km })); },
     members: async () => copy(people.map((p) => ({ ...p, goals: db.goals.filter((g) => g.user_id === p.id) })).sort((a, b) => a.full_name.localeCompare(b.full_name, "tr"))),
-    updateMember: async (m) => { if (m.id === me.id && (m.role !== "admin" || m.status !== "active")) throw new Error("Kendi yöneticiliğini kaldıramazsın"); const { goals, ...o } = m; Object.assign(people.find((p) => p.id === m.id), o); },
-    delMember: async (i) => { if (i === me.id) throw new Error("Yönetici kendi hesabını silemez"); people.splice(people.findIndex((p) => p.id === i), 1); db.events.forEach((e) => { e.who = e.who.filter((x) => x !== i); }); },
+    updateMember: async (m) => { if (m.id === me.id && m.status !== "active") throw new Error("Admin hesabı dondurulamaz"); const { full_name, status, group_name } = m; Object.assign(people.find((p) => p.id === m.id), { full_name, status, group_name }); },
+    setRole: async (i, title, perms) => { Object.assign(people.find((p) => p.id === i), { title: title || null, perms }); },
+    groups: async () => [...new Set(people.map((p) => p.group_name).filter(Boolean))].sort(),
+    delMember: async (i) => { if (i === me.id) throw new Error("Admin hesabı silinemez"); people.splice(people.findIndex((p) => p.id === i), 1); db.events.forEach((e) => { e.who = e.who.filter((x) => x !== i); }); },
     weekKm: async (from) => copy(db.runs.filter((r) => r.day >= from)),
     savePush: async () => {}, delPush: async () => {},
   };
