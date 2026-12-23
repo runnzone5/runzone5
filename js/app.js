@@ -341,7 +341,7 @@ function authView() {
     unuttum: [null, html`<h2>Şifreni mi unuttun?</h2><p>Grup yöneticine yaz, sana geçici bir şifre versin. Onunla girince kendi yeni şifreni belirlersin.</p>`, html`<button class="btn" type="button" ${act("auth", "giris")}>Girişe dön</button>`],
     yeni: ["Kaydet ve devam et", html`<h2>Yeni şifreni belirle</h2><p>Geçici şifreyle giriş yaptın. Devam etmek için kendi şifreni yaz.</p>${pw("Yeni şifre", "new-password")}`, html`<button class="link" type="button" ${act("logout")}>Çıkış yap</button>`],
   }[m];
-  return html`<main class="auth"><div class="brand"><span class="mark"><i></i><i></i><i></i><i></i><i></i></span><h1>RunZone5</h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p>${F[0] && html`<button class="btn">${F[0]}</button>`}${F[2]}</form></main>`;
+  return html`<main class="auth"><div class="brand"><h1><picture><source srcset="icons/logo-koyu.png" media="(prefers-color-scheme: dark)"><img src="icons/logo.png" alt="RunZone5" width="600" height="248"></picture></h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p>${F[0] && html`<button class="btn">${F[0]}</button>`}${F[2]}</form></main>`;
 }
 async function submitAuth(f) {
   const v = Object.fromEntries(new FormData(f)), b = $(".btn", f), err = $(".err", f);
