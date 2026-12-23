@@ -3,7 +3,7 @@
  * Kurulum: menüden RunZone5 > Uygulamaya bağla, sonra yönetim panelindeki anahtarı yapıştır.
  * @OnlyCurrentDoc
  */
-const ADRES = 'https://hwnwatijpseefgxpejmn.supabase.co/rest/v1/rpc/export_data';
+const ADRES = 'https://hwnwatijpseefgxpejmn.supabase.co/rest/v1/rpc/';
 const ACIK_ANAHTAR = 'sb_publishable_2HFmelHy_Xuvq1WUuEq7tg_5p_M9mcZ'; // herkese açık değer
 const SEKMELER = {
   uyeler: ['Üyeler', ['Ad Soyad', 'E-posta', 'Grup', 'Durum', 'Vasıf', 'Haftalık hedef km', 'Aylık hedef km', 'Kayıt tarihi']],
@@ -26,9 +26,19 @@ function bagla() {
   const anahtar = c.getResponseText().trim();
   yaz_(getir_(anahtar)); // yanlışsa burada durur, kaydedilmez
   PropertiesService.getScriptProperties().setProperty('ANAHTAR', anahtar);
+  zamanlayiciKur();
+  ui.alert('Bağlandı. Tablo her saat başı kendiliğinden güncellenecek.');
+}
+
+/** 5 dakikada bir bakar: saat başı geldiyse veya panelden istendiyse günceller. */
+function zamanlayiciKur() {
   ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('guncelle').timeBased().everyDays(1).atHour(3).create();
-  ui.alert('Bağlandı. Tablo her gece kendiliğinden güncellenecek.');
+  ScriptApp.newTrigger('kontrol').timeBased().everyMinutes(5).create();
+}
+
+function kontrol() {
+  const anahtar = PropertiesService.getScriptProperties().getProperty('ANAHTAR');
+  if (anahtar && sor_('export_due', anahtar)) yaz_(getir_(anahtar));
 }
 
 function simdiGuncelle() {
@@ -43,7 +53,11 @@ function guncelle() {
 }
 
 function getir_(anahtar) {
-  const r = UrlFetchApp.fetch(ADRES, {
+  return sor_('export_data', anahtar);
+}
+
+function sor_(islem, anahtar) {
+  const r = UrlFetchApp.fetch(ADRES + islem, {
     method: 'post', contentType: 'application/json', headers: { apikey: ACIK_ANAHTAR },
     payload: JSON.stringify({ p_key: anahtar }), muteHttpExceptions: true,
   });
