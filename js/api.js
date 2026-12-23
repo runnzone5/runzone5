@@ -1,0 +1,69 @@
+// Supabase veri katmanı. demo.js aynı işlevleri örnek veriyle sunar.
+const C = window.APP_CONFIG || {};
+const TR = [
+  [/invalid login/i, "E-posta veya şifre hatalı"], [/already registered/i, "Bu e-posta zaten kayıtlı"],
+  [/password.*(least|weak|short)/i, "Şifre en az 8 karakter olmalı"], [/same.*password|different from the old/i, "Yeni şifre eskisinden farklı olmalı"],
+  [/not confirmed/i, "E-posta henüz doğrulanmamış"], [/expired|invalid.*token/i, "Kod hatalı veya süresi dolmuş"],
+  [/rate limit|security purposes/i, "Çok sık denendi, biraz sonra tekrar dene"], [/invalid.*email|email.*invalid/i, "E-posta adresi geçersiz"],
+  [/fetch|network|load failed/i, "Bağlantı kurulamadı, internetini kontrol et"], [/row-level|permission/i, "Bu işlem için yetkin yok"],
+  [/check constraint|numeric field/i, "Girilen değer uygun aralıkta değil"],
+];
+const ok = (r) => {
+  if (!r.error) return r.data;
+  const m = r.error.message || "";
+  console.error(r.error);
+  throw new Error(r.error.code === "P0001" ? m : (TR.find(([k]) => k.test(m)) || [0, "Bir sorun oldu, tekrar dene"])[1]);
+};
+
+export async function create() {
+  await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "vendor/supabase.js"; s.onload = res; s.onerror = rej; document.head.append(s); });
+  const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_KEY, { auth: { detectSessionInUrl: false } });
+  const uid = async () => (await sb.auth.getSession()).data.session?.user.id;
+  const save = (t) => async ({ id, ...o }) => ok(await (id ? sb.from(t).update(o).eq("id", id) : sb.from(t).insert(o)));
+  const del = (t) => async (id) => ok(await sb.from(t).delete().eq("id", id));
+
+  return {
+    async me() { const id = await uid(); return id ? ok(await sb.from("profiles").select("*").eq("id", id).maybeSingle()) : null; },
+    async signUp(full_name, email, password) { const d = ok(await sb.auth.signUp({ email, password, options: { data: { full_name } } })); if (!d.session) throw new Error("Kayıt alındı. E-postana gelen bağlantıyla doğrula, sonra giriş yap"); },
+    async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); },
+    async signOut() { await sb.auth.signOut({ scope: "local" }); },
+    async resetRequest(email) { ok(await sb.auth.resetPasswordForEmail(email)); },
+    async resetConfirm(email, token, password) { ok(await sb.auth.verifyOtp({ email, token, type: "recovery" })); ok(await sb.auth.updateUser({ password })); },
+
+    sessions: async (from, to) => ok(await sb.from("sessions").select("*").gte("day", from).lte("day", to).order("day").order("start_time")),
+    saveSession: save("sessions"), delSession: del("sessions"),
+    addSessions: async (rows) => ok(await sb.from("sessions").insert(rows)),
+
+    announcements: async () => ok(await sb.from("announcements").select("*").order("publish_at", { ascending: false }).limit(100)),
+    saveAnnouncement: save("announcements"), delAnnouncement: del("announcements"),
+    async notify() { const r = await sb.functions.invoke("notify"); if (r.error) { console.error(r.error); return null; } return r.data; },
+
+    events: async () => ok(await sb.rpc("list_events")),
+    saveEvent: save("events"), delEvent: del("events"),
+    joinEvent: async (id) => ok(await sb.rpc("join_event", { p_event: id })),
+    leaveEvent: async (id, user) => ok(await sb.from("event_participants").delete().eq("event_id", id).eq("user_id", user || await uid())),
+    participants: async (id) => ok(await sb.from("event_participants").select("user_id,joined_at,profiles(full_name,email,group_name)").eq("event_id", id).order("joined_at"))
+      .map((p) => ({ user_id: p.user_id, joined_at: p.joined_at, ...p.profiles })),
+
+    async board(id, from) {
+      const [runs, goals, bests] = await Promise.all([
+        sb.from("runs").select("*").eq("user_id", id).gte("day", from).order("day", { ascending: false }).order("id", { ascending: false }),
+        sb.from("goals").select("*").eq("user_id", id), sb.from("bests").select("*").eq("user_id", id)]);
+      return { runs: ok(runs).map((r) => ({ ...r, km: +r.km })), goals: ok(goals), bests: ok(bests) };
+    },
+    saveRun: save("runs"), delRun: del("runs"),
+    saveBest: async (b) => ok(await sb.from("bests").upsert(b)),
+    delBest: async (user, distance) => ok(await sb.from("bests").delete().eq("user_id", user).eq("distance", distance)),
+    setGoal: async (users, period, km) => ok(await (km
+      ? sb.from("goals").upsert(users.map((user_id) => ({ user_id, period, km })))
+      : sb.from("goals").delete().in("user_id", users).eq("period", period))),
+
+    members: async () => ok(await sb.from("profiles").select("*,goals(period,km)").order("full_name")),
+    updateMember: async (m) => ok(await sb.rpc("admin_update_member", { p_id: m.id, p_name: m.full_name, p_role: m.role, p_status: m.status, p_group: m.group_name || "" })),
+    delMember: async (id) => ok(await sb.rpc("delete_member", { p_id: id })),
+    weekKm: async (from) => ok(await sb.from("runs").select("user_id,km").gte("day", from).limit(5000)),
+
+    savePush: async (s) => ok(await sb.rpc("save_push", { p_endpoint: s.endpoint, p_p256dh: s.keys.p256dh, p_auth: s.keys.auth })),
+    delPush: async (endpoint) => ok(await sb.from("push_subscriptions").delete().eq("endpoint", endpoint)),
+  };
+}

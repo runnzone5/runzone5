@@ -1,0 +1,61 @@
+// Demo: tamamı uydurma, bellekte duran örnek veri. Sayfa yenilenince sıfırlanır.
+import { addDays, isoDay, monday, fromInput } from "./util.js";
+export async function create() {
+  const today = isoDay(), mon = monday(); let n = 100; const id = () => ++n;
+  const people = [["Deniz Örnek", "admin", "active", "Hızlı"], ["Ada Örnek", "member", "active", "Hızlı"], ["Bora Örnek", "member", "active", "Başlangıç"], ["Ceren Örnek", "member", "active", "Başlangıç"], ["Emre Örnek", "member", "frozen", ""], ["Selin Örnek", "member", "pending", ""]]
+    .map(([full_name, role, status, group_name], i) => ({ id: "u" + i, full_name, role, status, group_name, email: `uye${i}@example.com`, created_at: fromInput(addDays(today, -i * 9) + "T10:00") }));
+  const S = (d, start_time, title, detail, place, group_name = null) => ({ id: id(), day: d, start_time, title, detail, place, group_name });
+  const week = (m) => [
+    S(addDays(m, 1), "19:30", "İnterval 6 x 800 m", "2 km ısınma, 6 tekrar, aralarda 400 m yavaş koşu.", "Stadyum girişi", "Hızlı"),
+    S(addDays(m, 1), "19:30", "Koş-yürü 5 km", "4 dk koşu, 1 dk yürüyüş.", "Stadyum girişi", "Başlangıç"),
+    S(addDays(m, 3), "19:30", "Rahat koşu 8 km", "Konuşabileceğin tempoda.", "Sahil parkuru"),
+    S(addDays(m, 6), "08:00", "Uzun koşu 16 km", "Su ve jel almayı unutma. 10 km sonrası serbest dönüş var.", "Orman girişi")];
+  const db = {
+    sessions: [...week(addDays(mon, -7)), ...week(mon)],
+    announcements: [
+      { id: id(), title: "Pazar uzun koşusu 08:00'de", body: "Buluşma orman girişinde. Hava soğuk, eldiven ve ince bir üst katman getirin.", publish_at: new Date(Date.now() - 3 * 36e5).toISOString(), notified_at: today },
+      { id: id(), title: "Yeni sezon tişörtleri", body: "Beden bilgini hafta sonuna kadar ilet.", publish_at: new Date(Date.now() - 50 * 36e5).toISOString(), notified_at: today },
+      { id: id(), title: "Yılbaşı koşusu programı", body: "Detaylar bu duyuruda.", publish_at: fromInput(addDays(today, 3) + "T09:00"), notified_at: null }],
+    events: [
+      { id: id(), title: "Doğa Yürüyüşü", detail: "Yaklaşık 12 km, orta seviye. Kaymaz ayakkabı gerekli.", place: "Göl kenarı otoparkı", starts_at: fromInput(addDays(today, 11) + "T09:00"), capacity: 40, who: ["u1", "u2"] },
+      { id: id(), title: "10K deneme koşusu", detail: "Süre tutulacak, sonuçlar panona işlenebilir.", place: "Sahil parkuru", starts_at: fromInput(addDays(today, 18) + "T08:30"), capacity: 3, who: ["u1", "u2", "u3"] }],
+    runs: [], goals: [], bests: [],
+  };
+  people.slice(0, 4).forEach((p, i) => {
+    for (let w = 0; w < 6; w++) for (const [d, km] of [[1, 8.2], [3, 7.5], [6, 15]]) {
+      const day = addDays(mon, d - 7 * w); if (day <= today) db.runs.push({ id: id(), user_id: p.id, day, km: Math.round((km - i - w * 0.7) * 10) / 10, note: "" });
+    }
+    db.goals.push({ user_id: p.id, period: "week", km: 40 - i * 7 }, { user_id: p.id, period: "month", km: 150 - i * 25 });
+    db.bests.push({ user_id: p.id, distance: "5K", seconds: 1342 + i * 95, day: addDays(today, -40) }, { user_id: p.id, distance: "10K", seconds: 2815 + i * 210, day: addDays(today, -73) }, { user_id: p.id, distance: "21K", seconds: 6310 + i * 500, day: addDays(today, -120) });
+  });
+  const copy = (x) => structuredClone(x), me = people[0]; let signed = true;
+  const save = (t) => async ({ id: i, ...o }) => { if (i) Object.assign(db[t].find((x) => x.id === i), o); else db[t].push({ id: id(), ...(t === "events" ? { who: [] } : {}), ...(t === "announcements" ? { publish_at: new Date().toISOString(), notified_at: null } : {}), ...o }); };
+  const del = (t) => async (i) => { db[t] = db[t].filter((x) => x.id !== i); };
+  const by = (k) => (a, b) => (a[k] || "") < (b[k] || "") ? -1 : 1;
+  return {
+    demo: true,
+    me: async () => signed ? copy(me) : null,
+    signUp: async () => { signed = true; }, signIn: async () => { signed = true; }, signOut: async () => { signed = false; },
+    resetRequest: async () => {}, resetConfirm: async () => { signed = true; },
+    sessions: async (a, b) => copy(db.sessions.filter((s) => s.day >= a && s.day <= b).sort((x, y) => (x.day + x.start_time < y.day + y.start_time ? -1 : 1))),
+    saveSession: save("sessions"), delSession: del("sessions"), addSessions: async (r) => { r.forEach((x) => db.sessions.push({ id: id(), ...x })); },
+    announcements: async () => copy(db.announcements.sort(by("publish_at")).reverse()),
+    saveAnnouncement: save("announcements"), delAnnouncement: del("announcements"),
+    notify: async () => { db.announcements.forEach((a) => { if (new Date(a.publish_at) <= new Date()) a.notified_at ||= today; }); return { announcements: 1, sent: 3, failed: 0 }; },
+    events: async () => copy(db.events.sort(by("starts_at")).map(({ who, ...e }) => ({ ...e, joined_count: who.length, joined: who.includes(me.id) }))),
+    saveEvent: save("events"), delEvent: del("events"),
+    joinEvent: async (i) => { const e = db.events.find((x) => x.id === i); if (e.capacity && e.who.length >= e.capacity) throw new Error("Kontenjan doldu"); e.who.push(me.id); },
+    leaveEvent: async (i, u) => { const e = db.events.find((x) => x.id === i); e.who = e.who.filter((x) => x !== (u || me.id)); },
+    participants: async (i) => db.events.find((x) => x.id === i).who.map((u) => ({ ...people.find((p) => p.id === u), user_id: u, joined_at: new Date().toISOString() })),
+    board: async (u, from) => copy({ runs: db.runs.filter((r) => r.user_id === u && r.day >= from).sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.id - a.id), goals: db.goals.filter((g) => g.user_id === u), bests: db.bests.filter((b) => b.user_id === u) }),
+    saveRun: save("runs"), delRun: del("runs"),
+    saveBest: async (b) => { db.bests = db.bests.filter((x) => !(x.user_id === b.user_id && x.distance === b.distance)); db.bests.push(b); },
+    delBest: async (u, d) => { db.bests = db.bests.filter((x) => !(x.user_id === u && x.distance === d)); },
+    setGoal: async (us, period, km) => { db.goals = db.goals.filter((g) => !(us.includes(g.user_id) && g.period === period)); if (km) us.forEach((user_id) => db.goals.push({ user_id, period, km })); },
+    members: async () => copy(people.map((p) => ({ ...p, goals: db.goals.filter((g) => g.user_id === p.id) })).sort((a, b) => a.full_name.localeCompare(b.full_name, "tr"))),
+    updateMember: async (m) => { if (m.id === me.id && (m.role !== "admin" || m.status !== "active")) throw new Error("Kendi yöneticiliğini kaldıramazsın"); const { goals, ...o } = m; Object.assign(people.find((p) => p.id === m.id), o); },
+    delMember: async (i) => { if (i === me.id) throw new Error("Yönetici kendi hesabını silemez"); people.splice(people.findIndex((p) => p.id === i), 1); db.events.forEach((e) => { e.who = e.who.filter((x) => x !== i); }); },
+    weekKm: async (from) => copy(db.runs.filter((r) => r.day >= from)),
+    savePush: async () => {}, delPush: async () => {},
+  };
+}
