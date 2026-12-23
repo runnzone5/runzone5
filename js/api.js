@@ -1,6 +1,7 @@
 // Supabase veri katmanı. demo.js aynı işlevleri örnek veriyle sunar.
 const C = window.APP_CONFIG || {};
 const TR = [
+  [/session.*(not found|missing)/i, "Oturumun kapanmış, yeniden giriş yap"],
   [/invalid login/i, "E-posta veya şifre hatalı"], [/already registered/i, "Bu e-posta zaten kayıtlı"],
   [/password.*(least|weak|short)/i, "Şifre en az 8 karakter olmalı"], [/same.*password|different from the old/i, "Yeni şifre eskisinden farklı olmalı"],
   [/not confirmed/i, "E-posta henüz doğrulanmamış"], [/expired|invalid.*token/i, "Kod hatalı veya süresi dolmuş"],
@@ -23,7 +24,17 @@ export async function create() {
   const del = (t) => async (id) => ok(await sb.from(t).delete().eq("id", id));
 
   return {
-    async me() { const id = await uid(); return id ? ok(await sb.from("profiles").select("*").eq("id", id).maybeSingle()) : null; },
+    async me() {
+      const id = await uid(); if (!id) return null;
+      const p = ok(await sb.from("profiles").select("*").eq("id", id).maybeSingle());
+      // Şifre sıfırlanınca eski oturumlar sunucuda kapanır; cihazda kalan oturumla devam edilmesin.
+      if (p?.must_change_password) {
+        const { error } = await sb.auth.getUser();
+        if (error && (error.name === "AuthSessionMissingError" || [401, 403].includes(error.status))) { await sb.auth.signOut({ scope: "local" }); return null; }
+        if (error) ok({ error });
+      }
+      return p;
+    },
     async signUp(full_name, email, password) { const d = ok(await sb.auth.signUp({ email, password, options: { data: { full_name } } })); if (!d.session) throw new Error("Kayıt alındı. E-postana gelen bağlantıyla doğrula, sonra giriş yap"); },
     async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); },
     async signOut() { await sb.auth.signOut({ scope: "local" }); },

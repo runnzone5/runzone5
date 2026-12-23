@@ -354,7 +354,10 @@ async function submitAuth(f) {
     if (S.auth === "giris") await api.signIn(v.email, v.password);
     else { if (v.name.trim().length < 2) throw new Error("Ad soyad yaz"); await api.signUp(v.name.trim(), v.email, v.password); }
     S.auth = "giris"; S.me = await api.me(); await render(); syncPush();
-  } catch (x) { err.textContent = x.message; } finally { b.disabled = false; }
+  } catch (x) {
+    if (S.auth === "yeni" && x.message.startsWith("Oturumun")) { await common.logout(); return toast("Oturumun kapanmış, geçici şifreyle yeniden gir", true); }
+    err.textContent = x.message;
+  } finally { b.disabled = false; }
 }
 
 // Çizim -----------------------------------------------------------------------
@@ -362,7 +365,7 @@ const TABS = [["pano", "Pano", "M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z"], ["pr
 const ADM = ["yonetim", "Yönetim", "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"];
 async function render() {
   const t = ++token;
-  if (!S.me) { actions = {}; app.innerHTML = authView(); return; }
+  if (!S.me) { actions = {}; if (S.auth === "yeni") S.auth = "giris"; app.innerHTML = authView(); return; }
   if (S.me.status !== "active") {
     actions = {}; app.innerHTML = html`<main class="auth"><div class="brand"><h1>${S.me.status === "pending" ? "Onay bekleniyor" : "Üyeliğin dondurulmuş"}</h1><p>${S.me.status === "pending" ? "Kaydın yöneticiye ulaştı. Onaylanınca program ve etkinlikler açılacak." : "Yeniden açmak için yöneticine yaz."}</p></div><div class="fields"><button class="btn" ${act("recheck")}>Tekrar kontrol et</button><button class="btn ghost" ${act("logout")}>Çıkış yap</button></div></main>`; return;
   }
