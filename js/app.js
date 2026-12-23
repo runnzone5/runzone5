@@ -42,6 +42,8 @@ const area = (label, name, value = "", max = 2000) => html`<label>${label}<texta
 const select = (label, name, opts, value) => html`<label>${label}<select name="${name}">${opts.map(([v, t]) => html`<option value="${v}" ${v === value ? html`selected` : ""}>${t}</option>`)}</select></label>`;
 const T = (t) => html`type="${t}"`;
 
+const insta = html`<a class="insta" href="https://www.instagram.com/runnzone5" target="_blank" rel="noopener"><strong>Instagram'da takip et</strong><span>@runnzone5</span></a>`;
+
 // Parçalar ------------------------------------------------------------------
 const act = (name, id = "") => html`data-act="${name}" data-id="${id}"`;
 const empty = (t) => html`<p class="empty">${t}</p>`;
@@ -118,7 +120,7 @@ const views = {
     const [d, ev, an] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements()]);
     boardActions(d, S.me.id); setUnread(an);
     const next = ev.find((e) => e.joined && new Date(e.starts_at) > new Date());
-    return html`${helpCard()}${boardView(d, true)}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}`;
+    return html`${helpCard()}${boardView(d, true)}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${insta}</section>`;
   },
   async program() {
     let list = await api.sessions(S.week, addDays(S.week, 6));
@@ -342,7 +344,7 @@ function authView() {
     unuttum: [null, html`<h2>Şifreni mi unuttun?</h2><p>Grup yöneticine yaz, sana geçici bir şifre versin. Onunla girince kendi yeni şifreni belirlersin.</p>`, html`<button class="btn" type="button" ${act("auth", "giris")}>Girişe dön</button>`],
     yeni: ["Kaydet ve devam et", html`<h2>Yeni şifreni belirle</h2><p>Geçici şifreyle giriş yaptın. Devam etmek için kendi şifreni yaz.</p>${pw("Yeni şifre", "new-password")}`, html`<button class="link" type="button" ${act("logout")}>Çıkış yap</button>`],
   }[m];
-  return html`<main class="auth"><div class="brand"><h1><picture><source srcset="icons/logo-koyu.png" media="(prefers-color-scheme: dark)"><img src="icons/logo.png" alt="RunZone5" width="600" height="248"></picture></h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p>${F[0] && html`<button class="btn">${F[0]}</button>`}${F[2]}</form></main>`;
+  return html`<main class="auth"><div class="brand"><h1><picture><source srcset="icons/logo-koyu.png" media="(prefers-color-scheme: dark)"><img src="icons/logo.png" alt="RunZone5" width="600" height="248"></picture></h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p>${F[0] && html`<button class="btn">${F[0]}</button>`}${F[2]}</form>${insta}</main>`;
 }
 async function submitAuth(f) {
   const v = Object.fromEntries(new FormData(f)), b = $(".btn", f), err = $(".err", f);
@@ -368,7 +370,7 @@ async function render() {
   const t = ++token;
   if (!S.me) { actions = {}; if (S.auth === "yeni") S.auth = "giris"; app.innerHTML = authView(); return; }
   if (S.me.status !== "active") {
-    actions = {}; app.innerHTML = html`<main class="auth"><div class="brand"><h1>${S.me.status === "pending" ? "Onay bekleniyor" : "Üyeliğin dondurulmuş"}</h1><p>${S.me.status === "pending" ? "Kaydın yöneticiye ulaştı. Onaylanınca program ve etkinlikler açılacak." : "Yeniden açmak için yöneticine yaz."}</p></div><div class="fields"><button class="btn" ${act("recheck")}>Tekrar kontrol et</button><button class="btn ghost" ${act("logout")}>Çıkış yap</button></div></main>`; return;
+    actions = {}; app.innerHTML = html`<main class="auth"><div class="brand"><h1>${S.me.status === "pending" ? "Onay bekleniyor" : "Üyeliğin dondurulmuş"}</h1><p>${S.me.status === "pending" ? "Kaydın yöneticiye ulaştı. Onaylanınca program ve etkinlikler açılacak." : "Yeniden açmak için yöneticine yaz."}</p></div><div class="fields"><button class="btn" ${act("recheck")}>Tekrar kontrol et</button><button class="btn ghost" ${act("logout")}>Çıkış yap</button>${insta}</div></main>`; return;
   }
   if (S.me.must_change_password) { actions = {}; S.auth = "yeni"; app.innerHTML = authView(); return; }
   let r = location.hash.slice(1); if (!Object.hasOwn(views, r) || (r.startsWith("yonetim") && !sections().length)) r = "pano";
