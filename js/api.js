@@ -74,6 +74,8 @@ export async function create() {
     groups: async () => ok(await sb.rpc("list_groups")),
     delMember: async (id) => ok(await sb.rpc("delete_member", { p_id: id })),
     resetPassword: async (id) => ok(await sb.rpc("admin_reset_password", { p_id: id })),
+    requestExport: async () => ok(await sb.rpc("admin_request_export")),
+    exportStatus: async () => ok(await sb.rpc("admin_export_status")),
     newExportKey: async () => ok(await sb.rpc("admin_new_export_key")),
     weekKm: async (from) => ok(await sb.from("runs").select("user_id,km").gte("day", from).limit(5000)),
 

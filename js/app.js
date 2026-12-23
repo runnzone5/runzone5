@@ -139,10 +139,11 @@ const views = {
   },
   // Yönetim -------------------------------------------------------------------
   async yonetim() {
-    const mon = monday(), [m, ev, an, km] = await Promise.all([api.members(), api.events(), api.announcements(), api.weekKm(mon)]);
+    const mon = monday(), [m, ev, an, km, sh] = await Promise.all([api.members(), api.events(), api.announcements(), api.weekKm(mon), isAdmin() ? api.exportStatus() : null]);
     const active = m.filter((x) => x.status === "active"), pend = m.filter((x) => x.status === "pending"), tot = {};
     km.forEach((r) => { tot[r.user_id] = (tot[r.user_id] || 0) + +r.km; });
     memberActions(m);
+    actions.sheetNow = async () => { await api.requestExport(); toast("İstek alındı, tablo en geç 5 dakika içinde güncellenir"); await render(); };
     actions.sheetKey = () => ask("Bağlantı anahtarı", "Yeni anahtar oluşturulunca önceki anahtar çalışmaz, tabloyu yeniden bağlaman gerekir.", "Anahtar oluştur", async () => { const k = await api.newExportKey(); openSheet("Bağlantı anahtarı", html`<p>Bu anahtarla tüm üye kayıtları okunabilir. Yalnızca kendi tablona yapıştır, kimseyle paylaşma.</p><p class="code">${k}</p><button type="button" class="btn" ${act("copy", k)}>Kopyala</button>`); });
     const g = (x) => +(x.goals.find((y) => y.period === "week")?.km || 0), hit = active.filter((x) => g(x) && (tot[x.id] || 0) >= g(x)).length;
     const sched = an.filter((a) => new Date(a.publish_at) > new Date()), up = ev.filter((e) => new Date(e.starts_at) > new Date());
@@ -150,7 +151,7 @@ const views = {
       <h2>Onay bekleyenler</h2>${pend.length ? html`<ul class="rows">${pend.map((x) => html`<li class="pend"><div><strong>${x.full_name}</strong><span>${x.email}</span></div><button class="btn" ${act("approve", x.id)}>Onayla</button><button class="btn ghost" ${act("delMember", x.id)}>Reddet</button></li>`)}</ul>` : empty("Bekleyen üyelik yok.")}
       <h2>Bu hafta kim ne kadar koştu</h2><div class="bars wide">${active.map((x) => [x, tot[x.id] || 0]).sort((a, b) => b[1] - a[1]).map(([x, k]) => html`<div><span>${x.full_name}</span><i><b style="width:${Math.min(1, g(x) ? k / g(x) : 0) * 100}%"></b></i><strong>${num(k)}${g(x) ? ` / ${num(g(x))}` : ""} km</strong></div>`)}</div>
       <h2>Yaklaşan</h2><ul class="rows plain">${up.slice(0, 4).map((e) => html`<li><strong>${e.title}</strong><span>${when(e.starts_at)} · ${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""} kişi</span></li>`)}${sched.map((a) => html`<li><strong>${a.title}</strong><span>Planlı duyuru · ${when(a.publish_at)}</span></li>`)}</ul>${!up.length && !sched.length ? empty("Planlı etkinlik veya duyuru yok.") : ""}
-      ${isAdmin() && html`<h2>Google Sheet kopyası</h2><p class="hint">Üyeler, koşular, süreler ve etkinlik kayıtları her gece tablona yazılır. Bağlamak için anahtar oluşturup tablodaki RunZone5 &gt; Uygulamaya bağla penceresine yapıştır.</p><button class="btn ghost" ${act("sheetKey")}>Bağlantı anahtarı oluştur</button>`}</section>`;
+      ${isAdmin() && html`<h2>Google Sheet kopyası</h2>${sh.connected ? html`<p class="hint">Üyeler, koşular, süreler ve etkinlik kayıtları her saat başı tablona yazılır.<br>${sh.waiting ? "Güncelleme sırada, en geç 5 dakika içinde yapılır." : `Son güncelleme: ${sh.done_at ? when(sh.done_at) : "henüz yok"}`}</p><button class="btn" ${sh.waiting ? html`disabled` : ""} ${act("sheetNow")}>Tabloyu güncelle</button><p><button class="link" ${act("sheetKey")}>Tabloyu yeniden bağla</button></p>` : html`<p class="hint">Üye ve koşu kayıtlarını Google tablona kopyalar. Bağlamak için anahtar oluşturup tablodaki RunZone5 &gt; Uygulamaya bağla penceresine yapıştır.</p><button class="btn ghost" ${act("sheetKey")}>Bağlantı anahtarı oluştur</button>`}`}</section>`;
   },
   async "yonetim-uyeler"() {
     const m = await api.members(); memberActions(m);

@@ -28,7 +28,7 @@ export async function create() {
     db.goals.push({ user_id: p.id, period: "week", km: 40 - i * 7 }, { user_id: p.id, period: "month", km: 150 - i * 25 });
     db.bests.push({ user_id: p.id, distance: "5K", seconds: 1342 + i * 95, day: addDays(today, -40) }, { user_id: p.id, distance: "10K", seconds: 2815 + i * 210, day: addDays(today, -73) }, { user_id: p.id, distance: "21K", seconds: 6310 + i * 500, day: addDays(today, -120) });
   });
-  const copy = (x) => structuredClone(x), me = people[0]; let signed = true;
+  const copy = (x) => structuredClone(x), me = people[0]; let signed = true, waiting = false;
   const save = (t) => async ({ id: i, ...o }) => { if (i) Object.assign(db[t].find((x) => x.id === i), o); else db[t].push({ id: id(), ...(t === "events" ? { who: [] } : {}), ...(t === "announcements" ? { publish_at: new Date().toISOString(), notified_at: null } : {}), ...o }); };
   const del = (t) => async (i) => { db[t] = db[t].filter((x) => x.id !== i); };
   const by = (k) => (a, b) => (a[k] || "") < (b[k] || "") ? -1 : 1;
@@ -36,7 +36,7 @@ export async function create() {
     demo: true,
     me: async () => signed ? copy(me) : null,
     signUp: async () => { signed = true; }, signIn: async () => { signed = true; }, signOut: async () => { signed = false; },
-    changePassword: async () => {}, resetPassword: async () => "ornek23456", newExportKey: async () => "demo-anahtari",
+    changePassword: async () => {}, resetPassword: async () => "ornek23456", newExportKey: async () => "demo-anahtari", requestExport: async () => { waiting = true; }, exportStatus: async () => ({ connected: true, waiting, done_at: new Date(Date.now() - 15 * 6e4).toISOString() }),
     sessions: async (a, b) => copy(db.sessions.filter((s) => s.day >= a && s.day <= b).sort((x, y) => (x.day + x.start_time < y.day + y.start_time ? -1 : 1))),
     saveSession: save("sessions"), delSession: del("sessions"), addSessions: async (r) => { r.forEach((x) => db.sessions.push({ id: id(), ...x })); },
     announcements: async () => copy(db.announcements.sort(by("publish_at")).reverse()),
