@@ -1,0 +1,9 @@
+-- Zamanı gelen duyuruları dakikada bir kontrol eder.
+select cron.schedule('duyuru-bildirimleri', '* * * * *', $$
+  select net.http_post(
+    url := 'https://hwnwatijpseefgxpejmn.supabase.co/functions/v1/notify',
+    body := '{}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select cron_secret from public.push_config)),
+    timeout_milliseconds := 30000)
+  where exists (select 1 from public.announcements where notified_at is null and publish_at <= now());
+$$);
