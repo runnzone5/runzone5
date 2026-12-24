@@ -1,7 +1,7 @@
 /**
  * RunZone5 uygulamasındaki kayıtları bu tabloya kopyalar (tek yönlü).
  * Kurulum: menüden RunZone5 > Uygulamaya bağla, sonra yönetim panelindeki anahtarı yapıştır.
- * @OnlyCurrentDoc
+ * Üye bilgileri bu tabloda kalır; özel etkinlik kayıtları paylaşılabilen ayrı dosyaya yazılır.
  */
 const ADRES = 'https://hwnwatijpseefgxpejmn.supabase.co/rest/v1/rpc/';
 const ACIK_ANAHTAR = 'sb_publishable_2HFmelHy_Xuvq1WUuEq7tg_5p_M9mcZ'; // herkese açık değer
@@ -68,17 +68,35 @@ function sor_(islem, anahtar) {
 
 function yaz_(veri) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  Object.keys(SEKMELER).forEach((k) => {
-    const ad = SEKMELER[k][0], baslik = SEKMELER[k][1];
-    // Üyenin yazdığı metin formül olarak çalışmasın
-    const satir = veri[k].map((s) => s.map((v) => v === null ? '' : typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v));
-    const sh = ss.getSheetByName(ad) || ss.insertSheet(ad);
-    sh.clearContents();
-    sh.getRange(1, 1, satir.length + 1, baslik.length).setValues([baslik].concat(satir));
-    sh.getRange(1, 1, 1, baslik.length).setFontWeight('bold').setBackground('#17181c').setFontColor('#ffffff');
-    sh.setFrozenRows(1);
-    sh.autoResizeColumns(1, baslik.length);
-  });
+  Object.keys(SEKMELER).forEach((k) => sekmeYaz_(ss, SEKMELER[k][0], SEKMELER[k][1], veri[k]));
+  if (veri.ozel_dosya) ozelYaz_(ss.getSheetByName('Etkinlik kayıtları'), SpreadsheetApp.openById(veri.ozel_dosya), veri.ozel);
   const bos = ss.getSheetByName('Sayfa1');
   if (bos && bos.getLastRow() === 0) ss.deleteSheet(bos);
+}
+
+/** Her özel etkinlik ayrı dosyada kendi sekmesine; bu tabloya yalnızca bağlantısı. */
+function ozelYaz_(liste, dosya, etkinlikler) {
+  const baslik = ['Kod', 'Ad Soyad', 'Telefon', 'E-posta', 'Ücret', 'Ödeme durumu', 'Üye mi', 'Kayıt zamanı', 'Onay zamanı'];
+  liste.getRange(1, 7, liste.getMaxRows(), 1).clearContent();
+  liste.getRange(1, 7).setValue('Özel etkinlikler (tıkla, aç)').setFontWeight('bold').setBackground('#17181c').setFontColor('#ffffff');
+  etkinlikler.forEach((e, i) => {
+    const sh = sekmeYaz_(dosya, e.ad.replace(/[\[\]*?:\/\\']/g, ' ').slice(0, 90), baslik, e.satirlar);
+    const link = dosya.getUrl().split('#')[0] + '#gid=' + sh.getSheetId();
+    liste.getRange(i + 2, 7).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(e.ad + ' (' + e.satirlar.length + ' kayıt)').setLinkUrl(link).build());
+  });
+  if (etkinlikler.length) liste.autoResizeColumn(7);
+  const bos = dosya.getSheetByName('Sayfa1');
+  if (bos && bos.getLastRow() === 0 && dosya.getSheets().length > 1) dosya.deleteSheet(bos);
+}
+
+function sekmeYaz_(ss, ad, baslik, satirlar) {
+  // Kişinin yazdığı metin formül olarak çalışmasın
+  const satir = satirlar.map((s) => s.map((v) => v === null ? '' : typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v));
+  const sh = ss.getSheetByName(ad) || ss.insertSheet(ad);
+  sh.getRange(1, 1, sh.getMaxRows(), baslik.length).clearContent(); // sağdaki sütunlara yazılan notlara dokunmaz
+  sh.getRange(1, 1, satir.length + 1, baslik.length).setValues([baslik].concat(satir));
+  sh.getRange(1, 1, 1, baslik.length).setFontWeight('bold').setBackground('#17181c').setFontColor('#ffffff');
+  sh.setFrozenRows(1);
+  sh.autoResizeColumns(1, baslik.length);
+  return sh;
 }
