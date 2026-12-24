@@ -7,5 +7,6 @@ select cron.schedule('duyuru-bildirimleri', '* * * * *', $$
     timeout_milliseconds := 30000)
   where exists (select 1 from public.announcements where notified_at is null and publish_at <= now())
      or exists (select 1 from public.profiles where status = 'pending' and admin_notified_at is null)
-     or exists (select 1 from public.profiles where status = 'active' and welcome_due);
+     or exists (select 1 from public.profiles where status = 'active' and welcome_due)
+     or exists (select 1 from public.registrations where staff_due or user_due);
 $$);
