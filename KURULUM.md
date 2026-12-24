@@ -3,7 +3,7 @@
 Ekranlar GitHub Pages'te, veriler ve bildirimler Supabase'de çalışır.
 
 ## Yapılanlar
-- Veritabanı: `supabase` klasöründeki 1, 2, 4, 5, 6, 7 ve en son 3 numaralı dosyalar
+- Veritabanı: `supabase` klasöründeki 1, 2, 4, 5, 6, 7, 8 ve en son 3 numaralı dosyalar
 - Bildirim servisi: `supabase/functions/notify` (Verify JWT kapalı, yetkiyi kendi kontrol eder). Bildirim anahtarları ilk çağrıda kendiliğinden üretildi.
 - Uygulama ayarları: `config.js`
 

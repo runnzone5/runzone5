@@ -1,5 +1,5 @@
-const CACHE = "rz5-7";
-const FILES = ["./", "index.html", "app.css", "config.js", "js/app.js", "js/api.js", "js/demo.js", "js/util.js", "vendor/supabase.js", "manifest.webmanifest", "icons/logo-192.png", "icons/logo.png", "icons/logo-koyu.png"];
+const CACHE = "rz5-8";
+const FILES = ["./", "index.html", "app.css", "config.js", "js/app.js", "js/api.js", "js/demo.js", "js/util.js", "js/kayit.js", "kayit.html", "vendor/supabase.js", "manifest.webmanifest", "icons/logo-192.png", "icons/logo.png", "icons/logo-koyu.png"];
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); });
 self.addEventListener("activate", (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => clients.claim())));
@@ -17,7 +17,7 @@ self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data.json(); } catch { /* boş bildirim */ }
   e.waitUntil(self.registration.showNotification(d.title || "RunZone5", {
-    body: d.body || "Yeni duyuru var", icon: "icons/logo-192.png", tag: "duyuru-" + (d.id || ""), data: ["yonetim", "pano"].includes(d.page) ? d.page : "duyurular",
+    body: d.body || "Yeni duyuru var", icon: "icons/logo-192.png", tag: "duyuru-" + (d.id || ""), data: ["yonetim", "pano", "etkinlikler", "yonetim-etkinlikler"].includes(d.page) ? d.page : "duyurular",
   }));
 });
 self.addEventListener("notificationclick", (e) => {
