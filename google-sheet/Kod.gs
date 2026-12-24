@@ -82,7 +82,7 @@ function ozelYaz_(liste, dosya, etkinlikler) {
   etkinlikler.forEach((e, i) => {
     const sh = sekmeYaz_(dosya, e.ad.replace(/[\[\]*?:\/\\']/g, ' ').slice(0, 90), baslik, e.satirlar);
     const link = dosya.getUrl().split('#')[0] + '#gid=' + sh.getSheetId();
-    liste.getRange(i + 2, 7).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(e.ad + ' (' + e.satirlar.length + ' kayıt)').setLinkUrl(link).build());
+    liste.getRange(i + 2, 7).setRichTextValue(SpreadsheetApp.newRichTextValue().setText(e.ad + ' (' + e.satirlar.filter((s) => s[5] !== 'İptal').length + ' kişi)').setLinkUrl(link).build());
   });
   if (etkinlikler.length) liste.autoResizeColumn(7);
   const bos = dosya.getSheetByName('Sayfa1');
