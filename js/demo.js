@@ -29,6 +29,10 @@ export async function create() {
     db.goals.push({ user_id: p.id, period: "week", km: 40 - i * 7 }, { user_id: p.id, period: "month", km: 150 - i * 25 });
     db.bests.push({ user_id: p.id, distance: "5K", seconds: 1342 + i * 95, day: addDays(today, -40) }, { user_id: p.id, distance: "10K", seconds: 2815 + i * 210, day: addDays(today, -73) }, { user_id: p.id, distance: "21K", seconds: 6310 + i * 500, day: addDays(today, -120) });
   });
+  const regs = [], ev1 = db.events[0];
+  Object.assign(ev1, { signup: "form", signup_open: true, price: 450, iban: "TR330006100519786457841326", iban_name: "Örnek Hesap", pay_note: "", public_code: "demo" });
+  const addReg = (e, r, status) => { const x = { id: id(), event_id: e.id, amount: e.price, status, token: "t" + n, created_at: new Date().toISOString(), user_id: null, ...r }; regs.push(x); return x.token; };
+  addReg(ev1, { full_name: "Mert Misafir", phone: "+905000000001", email: "misafir@example.com" }, "declared"); addReg(ev1, { full_name: "Ada Örnek", phone: "+905000000002", email: "uye1@example.com", user_id: "u1" }, "approved");
   const copy = (x) => structuredClone(x), me = people[0]; let signed = true, waiting = false;
   const save = (t) => async ({ id: i, ...o }) => { if (i) Object.assign(db[t].find((x) => x.id === i), o); else db[t].push({ id: id(), ...(t === "events" ? { who: [] } : {}), ...(t === "announcements" ? { publish_at: new Date().toISOString(), notified_at: null } : {}), ...o }); };
   const del = (t) => async (i) => { db[t] = db[t].filter((x) => x.id !== i); };
@@ -43,10 +47,15 @@ export async function create() {
     announcements: async () => copy(db.announcements.sort(by("publish_at")).reverse()),
     saveAnnouncement: save("announcements"), delAnnouncement: del("announcements"),
     notify: async () => { db.announcements.forEach((a) => { if (new Date(a.publish_at) <= new Date()) a.notified_at ||= today; }); return { announcements: 1, sent: 3, failed: 0 }; },
-    events: async () => copy(db.events.sort(by("starts_at")).map(({ who, ...e }) => ({ ...e, joined_count: who.length, joined: who.includes(me.id) }))),
+    events: async () => copy(db.events.sort(by("starts_at")).map(({ who, ...e }) => { const rs = regs.filter((r) => r.event_id === e.id && r.status !== "cancelled"), mine = rs.find((r) => r.user_id === me.id); return { signup: "simple", signup_open: true, price: null, public_code: "demo", ...e, joined_count: who.length + rs.length, joined: who.includes(me.id) || !!mine, my_token: mine?.token, my_status: mine?.status, declared_count: rs.filter((r) => r.status === "declared").length }; })),
     saveEvent: save("events"), delEvent: del("events"),
     joinEvent: async (i) => { const e = db.events.find((x) => x.id === i); if (e.capacity && e.who.length >= e.capacity) throw new Error("Kontenjan doldu"); e.who.push(me.id); },
     leaveEvent: async (i, u) => { const e = db.events.find((x) => x.id === i); e.who = e.who.filter((x) => x !== (u || me.id)); },
+    register: async (code, r) => addReg(db.events.find((e) => e.public_code === code), { full_name: r.name, phone: r.phone, email: r.email, user_id: me.id }, "waiting"),
+    registration: async (t) => { const r = regs.find((x) => x.token === t), e = db.events.find((x) => x.id === r.event_id); return { ...e, name: r.full_name, status: r.status, amount: r.amount, ref: "RZ0" + r.id, ...(["waiting", "declared"].includes(r.status) ? {} : { iban: null }) }; },
+    declarePayment: async (t) => { regs.find((x) => x.token === t).status = "declared"; }, cancelRegistration: async (t) => { regs.find((x) => x.token === t).status = "cancelled"; },
+    registrations: async (i) => copy(regs.filter((r) => r.event_id === i)), setRegistration: async (i, s) => { regs.find((x) => x.id === i).status = s; }, delRegistration: async (i) => { regs.splice(regs.findIndex((x) => x.id === i), 1); },
+    eventSheet: async () => null,
     participants: async (i) => db.events.find((x) => x.id === i).who.map((u) => ({ ...people.find((p) => p.id === u), user_id: u, joined_at: new Date().toISOString() })),
     board: async (u, from) => copy({ runs: db.runs.filter((r) => r.user_id === u && r.day >= from).sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.id - a.id), goals: db.goals.filter((g) => g.user_id === u), bests: db.bests.filter((b) => b.user_id === u) }),
     saveRun: save("runs"), delRun: del("runs"),

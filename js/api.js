@@ -52,6 +52,14 @@ export async function create() {
     saveEvent: save("events"), delEvent: del("events"),
     joinEvent: async (id) => ok(await sb.rpc("join_event", { p_event: id })),
     leaveEvent: async (id, user) => ok(await sb.from("event_participants").delete().eq("event_id", id).eq("user_id", user || await uid())),
+    register: async (code, r) => ok(await sb.rpc("register_event", { p_code: code, p_name: r.name, p_phone: r.phone, p_email: r.email, p_consent: true })),
+    registration: async (token) => ok(await sb.rpc("registration_status", { p_token: token })),
+    declarePayment: async (token) => ok(await sb.rpc("declare_payment", { p_token: token })),
+    cancelRegistration: async (token) => ok(await sb.rpc("cancel_registration", { p_token: token })),
+    registrations: async (id) => ok(await sb.from("registrations").select("id,full_name,phone,email,amount,status,token,created_at,user_id").eq("event_id", id).order("id")),
+    setRegistration: async (id, status) => ok(await sb.rpc("staff_set_registration", { p_id: id, p_status: status })),
+    delRegistration: del("registrations"),
+    eventSheet: async () => ok(await sb.rpc("staff_event_sheet")),
     participants: async (id) => ok(await sb.from("event_participants").select("user_id,joined_at,profiles(full_name,email,group_name)").eq("event_id", id).order("joined_at"))
       .map((p) => ({ user_id: p.user_id, joined_at: p.joined_at, ...p.profiles })),
 

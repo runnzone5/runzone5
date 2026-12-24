@@ -1,4 +1,4 @@
-import { html, isoDay, addDays, monday, dayText, when, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv } from "./util.js";
+import { html, isoDay, addDays, monday, dayText, when, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv, money, parsePhone, parseIban, fmtIban, STEPS, payBox } from "./util.js";
 const CFG = window.APP_CONFIG || {};
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), sheet = $("#sheet");
@@ -135,7 +135,27 @@ const views = {
     const list = await api.events(), now = new Date(), up = list.filter((e) => new Date(e.starts_at) > now), past = list.filter((e) => new Date(e.starts_at) <= now).reverse();
     actions.join = async (id) => { await api.joinEvent(+id); toast("Kaydın alındı"); await render(); };
     actions.leave = (id) => ask("Katılımını iptal et", "Yerin başkasına açılacak.", "İptal et", async () => { await api.leaveEvent(+id); await done("Katılımın iptal edildi"); });
-    const card = (e, old) => { const full = e.capacity && e.joined_count >= e.capacity; return html`<article class="event"><h2>${e.title}</h2><p class="meta">${when(e.starts_at)}${e.place && ` · ${e.place}`}</p>${e.detail && html`<p>${e.detail}</p>`}<div class="foot"><span>${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""} kişi</span>${old ? e.joined && html`<span class="tag">Katıldın</span>` : e.joined ? html`<button class="btn ghost" ${act("leave", e.id)}>Katılıyorsun ✓</button>` : html`<button class="btn" ${full ? html`disabled` : ""} ${act("join", e.id)}>${full ? "Kontenjan doldu" : "Katılıyorum"}</button>`}</div></article>`; };
+    actions.signup = (id) => {
+      const e = list.find((x) => x.id == id);
+      openSheet(e.title, html`<p class="price">${e.price ? money(e.price) : "Ücretsiz"}</p>${field("Ad soyad", "name", S.me.full_name, html`autocomplete="name" maxlength="80"`)}${field("Telefon", "phone", "", html`type="tel" autocomplete="tel" placeholder="05xx xxx xx xx"`)}${field("E-posta", "email", S.me.email, html`type="email" autocomplete="email" maxlength="200"`)}<label class="check"><input type="checkbox" name="consent"><span>Bilgilerimin bu etkinliğin kaydı ve organizasyonu için kullanılmasını kabul ediyorum.</span></label>`, {
+        label: "Kayıt ol",
+        submit: async (v) => {
+          if (v.name.trim().length < 3) throw new Error("Ad soyad yaz");
+          const phone = need(parsePhone(v.phone), "Telefonu 05xx xxx xx xx gibi yaz");
+          if (!/^\S+@\S+\.\S+$/.test(v.email.trim())) throw new Error("E-posta adresini kontrol et");
+          if (!v.consent) throw new Error("Devam etmek için onay kutusunu işaretle");
+          const token = await api.register(e.public_code, { name: v.name.trim(), phone, email: v.email.trim() }); await render(); await actions.reg(token);
+        },
+      });
+    };
+    actions.reg = async (token) => {
+      const x = await api.registration(token); if (!x) return render();
+      openSheet(x.title, html`${STEPS(x)}${payBox(x)}${x.status === "waiting" && html`<button type="button" class="btn" ${act("paid", token)}>Ödemeyi yaptım</button>`}${(x.status === "waiting" || (x.status === "approved" && !x.amount)) && html`<button type="button" class="link" ${act("unreg", token)}>Kaydımı iptal et</button>`}`);
+    };
+    actions.paid = async (token) => { await api.declarePayment(token); await render(); await actions.reg(token); };
+    actions.unreg = (token) => ask("Kaydını iptal et", "Yerin başkasına açılacak.", "İptal et", async () => { await api.cancelRegistration(token); await done("Kaydın iptal edildi"); });
+    const formBtn = (e, full) => e.my_token ? html`<button class="btn ${e.my_status === "waiting" ? "" : "ghost"}" ${act("reg", e.my_token)}>${{ waiting: "Ödemeyi tamamla", declared: "Ödeme kontrol ediliyor", approved: "Kaydın kesinleşti ✓" }[e.my_status]}</button>` : html`<button class="btn" ${full || !e.signup_open ? html`disabled` : ""} ${act("signup", e.id)}>${!e.signup_open ? "Kayıt kapandı" : full ? "Kontenjan doldu" : "Kayıt ol"}</button>`;
+    const card = (e, old) => { const full = e.capacity && e.joined_count >= e.capacity; return html`<article class="event"><h2>${e.title}</h2><p class="meta">${when(e.starts_at)}${e.place && ` · ${e.place}`}</p>${e.detail && html`<p>${e.detail}</p>`}<div class="foot"><span>${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""} kişi${e.price ? ` · ${money(e.price)}` : ""}</span>${old ? e.joined && html`<span class="tag">Katıldın</span>` : e.signup === "form" ? formBtn(e, full) : e.joined ? html`<button class="btn ghost" ${act("leave", e.id)}>Katılıyorsun ✓</button>` : html`<button class="btn" ${full ? html`disabled` : ""} ${act("join", e.id)}>${full ? "Kontenjan doldu" : "Katılıyorum"}</button>`}</div></article>`; };
     return html`<section class="in"><h1>Etkinlikler</h1>${up.length ? up.map((e) => card(e)) : empty("Planlanan etkinlik yok. Yenisi açılınca burada görünecek.")}${past.length ? html`<h2>Geçmiş</h2>${past.slice(0, 10).map((e) => card(e, true))}` : ""}</section>`;
   },
   async duyurular() {
@@ -207,25 +227,40 @@ const views = {
     return html`<section class="in">${adminNav("yonetim-duyurular")}<h1>Duyurular</h1><button class="btn" ${act("ann")}>Yeni duyuru</button>${list.length ? html`<ul class="rows">${list.map((a) => html`<li><button ${act("ann", a.id)}><strong>${a.title}</strong><span>${when(a.publish_at)}</span><em class="tag">${future(a) ? "Planlı" : a.notified_at ? "Bildirildi" : "Bildirim bekliyor"}</em></button></li>`)}</ul>` : empty("İlk duyurunu yayınla.")}</section>`;
   },
   async "yonetim-etkinlikler"() {
-    const list = (await api.events()).reverse();
+    const [evs, sheetUrl] = await Promise.all([api.events(), api.eventSheet()]), list = evs.reverse();
     actions.event = (id) => {
       const e = list.find((x) => x.id == id) || {};
-      openSheet(e.id ? "Etkinliği düzenle" : "Yeni etkinlik", html`${field("Etkinlik adı", "title", e.title, html`maxlength="120" autofocus`)}${field("Tarih ve saat", "at", toInput(e.starts_at), T("datetime-local"))}${field("Yer", "place", e.place, html`maxlength="200"`)}${field("Kontenjan", "capacity", e.capacity, html`inputmode="numeric"`, "Boş bırakırsan sınırsız olur.")}${area("Açıklama", "detail", e.detail, 4000)}`, {
+      openSheet(e.id ? "Etkinliği düzenle" : "Yeni etkinlik", html`${field("Etkinlik adı", "title", e.title, html`maxlength="120" autofocus`)}${field("Tarih ve saat", "at", toInput(e.starts_at), T("datetime-local"))}${field("Yer", "place", e.place, html`maxlength="200"`)}${field("Kontenjan", "capacity", e.capacity, html`inputmode="numeric"`, "Boş bırakırsan sınırsız olur.")}${area("Açıklama", "detail", e.detail, 4000)}${select("Katılım şekli", "signup", [["simple", "Tek dokunuşla katılım (yalnızca üyeler)"], ["form", "Kayıt formu (bağlantıyı alan herkes)"]], e.signup || "simple")}<div class="onlyform fields">${field("Ücret (TL)", "price", e.price ? String(+e.price).replace(".", ",") : "", html`inputmode="decimal"`, "Ücretsizse boş bırak.")}${field("IBAN", "iban", e.iban ? fmtIban(e.iban) : "", html`autocomplete="off" placeholder="TR.."`)}${field("Hesap sahibinin adı", "iban_name", e.iban_name, html`autocomplete="off" maxlength="100"`)}${field("Ödeme notu (isteğe bağlı)", "pay_note", e.pay_note, html`maxlength="500" placeholder="Son ödeme günü 5 Ocak"`)}<label class="check"><input type="checkbox" name="open" ${e.signup_open === false ? "" : html`checked`}><span>Kayıt açık<small>Kapatınca yeni kayıt alınmaz, mevcut kayıtlar kalır.</small></span></label></div>`, {
         extra: e.id && html`<button type="button" class="btn ghost" ${act("delEvent", e.id)}>Sil</button>`,
         submit: async (v) => {
           const c = v.capacity.trim(); if (c && !/^[1-9]\d{0,4}$/.test(c)) throw new Error("Kontenjanı tam sayı yaz");
-          await api.saveEvent({ id: e.id, title: need(v.title.trim(), "Etkinlik adını yaz"), starts_at: need(fromInput(v.at), "Tarih ve saat seç"), place: v.place.trim(), detail: v.detail.trim(), capacity: c ? +c : null }); await done("Etkinlik kaydedildi");
+          const form = v.signup === "form", price = form && v.price.trim() ? need(parseKm(v.price.replace(/\.(?=\d{3}\b)/g, "")), "Ücreti sayı olarak yaz") : null;
+          const iban = form && v.iban.trim() ? need(parseIban(v.iban), "IBAN hatalı, kontrol et") : null;
+          if (price && (!iban || !v.iban_name.trim())) throw new Error("Ücretli etkinlik için IBAN ve hesap sahibinin adını yaz");
+          await api.saveEvent({ signup: v.signup, signup_open: form ? !!v.open : true, price, iban, iban_name: form ? v.iban_name.trim() || null : null, pay_note: form ? v.pay_note.trim() : "", id: e.id, title: need(v.title.trim(), "Etkinlik adını yaz"), starts_at: need(fromInput(v.at), "Tarih ve saat seç"), place: v.place.trim(), detail: v.detail.trim(), capacity: c ? +c : null }); await done("Etkinlik kaydedildi");
         },
       });
     };
     actions.delEvent = (id) => ask("Etkinliği sil", "Katılımcı listesi de silinir. Geri alınamaz.", "Sil", async () => { await api.delEvent(+id); await done("Etkinlik silindi"); });
+    const shareUrl = (e) => new URL(`kayit.html?e=${e.public_code}`, location.href.split(/[?#]/)[0]).href;
+    actions.shareEvent = async (id) => { if (api.demo) return toast("Demoda kayıt bağlantısı yok"); await common.copy(shareUrl(list.find((x) => x.id == id))); };
+    actions.regs = async (id) => {
+      const e = list.find((x) => x.id == id), all = await api.registrations(e.id), rs = all.filter((x) => x.status !== "cancelled"), order = { declared: 0, waiting: 1, approved: 2 };
+      const ref = (x) => "RZ" + String(x.id).padStart(4, "0"), again = async () => { await render(); await actions.regs(id); };
+      const wa = (x) => `https://wa.me/${x.phone.slice(1)}?text=${encodeURIComponent(x.status === "approved" ? `Merhaba ${x.full_name}, ${e.title} kaydın kesinleşti. Görüşmek üzere!` : `Merhaba ${x.full_name}, ${e.title} kaydın için yazıyorum.`)}`;
+      actions.okReg = async (i) => { await api.setRegistration(+i, "approved"); toast("Ödeme onaylandı"); await again(); };
+      actions.backReg = async (i) => { await api.setRegistration(+i, "waiting"); toast("Ödeme bekleniyor olarak işaretlendi"); await again(); };
+      actions.noReg = (i) => ask("Kaydı iptal et", `${rs.find((x) => x.id == i).full_name} listeden çıkar, yeri boşalır.`, "İptal et", async () => { await api.setRegistration(+i, "cancelled"); await again(); });
+      actions.exportRegs = () => download(`${e.title} kayıtlar.csv`, [["Kod", "Ad Soyad", "Telefon", "E-posta", "Ücret", "Durum", "Kayıt zamanı"], ...all.map((x) => [ref(x), x.full_name, x.phone.slice(1), x.email, x.amount ? String(+x.amount).replace(".", ",") : "", STAFF[x.status], toInput(x.created_at).replace("T", " ")])]);
+      openSheet(`${e.title}: ${rs.length} kayıt`, rs.length ? html`<ul class="rows plain regs">${rs.sort((a, b) => order[a.status] - order[b.status] || a.id - b.id).map((x) => html`<li><strong>${x.full_name}</strong> <em class="tag ${x.status}">${STAFF[x.status]}</em><span>${ref(x)} · ${x.phone} · ${x.email}${x.user_id ? "" : " · Misafir"}</span><div class="btns">${x.status !== "approved" ? html`<button type="button" class="btn" ${act("okReg", x.id)}>Ödemeyi onayla</button>` : ""}<a class="btn ghost" href="${wa(x)}" target="_blank" rel="noopener">WhatsApp</a>${x.status === "declared" ? html`<button type="button" class="link" ${act("backReg", x.id)}>Ödeme gelmemiş</button>` : ""}<button type="button" class="link" ${act("noReg", x.id)}>İptal et</button></div></li>`)}</ul>` : empty("Henüz kayıt yok. Bağlantıyı paylaş."), { extra: all.length ? html`<button type="button" class="btn ghost" ${act("exportRegs")}>Excel'e aktar</button>` : "" });
+    };
     actions.people = async (id) => {
       const e = list.find((x) => x.id == id), p = await api.participants(e.id);
       actions.kick = async (u) => { await api.leaveEvent(e.id, u); await render(); await actions.people(id); };
       actions.exportPeople = () => download(`${e.title} katılımcılar.csv`, [["Ad Soyad", "E-posta", "Grup", "Kayıt zamanı"], ...p.map((x) => [x.full_name, x.email, x.group_name, toInput(x.joined_at).replace("T", " ")])]);
       openSheet(`${e.title}: ${p.length} kişi`, p.length ? html`<ul class="rows plain">${p.map((x) => html`<li class="pend"><div><strong>${x.full_name}</strong><span>${x.email}</span></div><button type="button" class="link" ${act("kick", x.user_id)}>Çıkar</button></li>`)}</ul>` : empty("Henüz katılan yok."), { extra: p.length ? html`<button type="button" class="btn" ${act("exportPeople")}>Excel'e aktar</button>` : "" });
     };
-    return html`<section class="in">${adminNav("yonetim-etkinlikler")}<h1>Etkinlikler</h1><button class="btn" ${act("event")}>Yeni etkinlik</button>${list.length ? list.map((e) => html`<article class="event"><h2>${e.title}</h2><p class="meta">${when(e.starts_at)}${e.place && ` · ${e.place}`}</p><div class="foot"><button class="btn ghost" ${act("people", e.id)}>Katılımcılar (${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""})</button><button class="btn ghost" ${act("event", e.id)}>Düzenle</button></div></article>`) : empty("İlk etkinliğini oluştur.")}</section>`;
+    return html`<section class="in">${adminNav("yonetim-etkinlikler")}<h1>Etkinlikler</h1><div class="btns"><button class="btn" ${act("event")}>Yeni etkinlik</button>${sheetUrl && html`<a class="btn ghost" href="${sheetUrl}" target="_blank" rel="noopener">Google tablosunu aç</a>`}</div>${list.length ? list.map((e) => html`<article class="event"><h2>${e.title}</h2><p class="meta">${when(e.starts_at)}${e.place && ` · ${e.place}`}</p><div class="foot">${e.signup === "form" ? html`<button class="btn ${e.declared_count ? "" : "ghost"}" ${act("regs", e.id)}>Kayıtlar (${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""})${e.declared_count ? ` · ${e.declared_count} ödeme kontrol` : ""}</button><button class="btn ghost" ${act("shareEvent", e.id)}>Kayıt bağlantısını kopyala</button>` : html`<button class="btn ghost" ${act("people", e.id)}>Katılımcılar (${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""})</button>`}<button class="btn ghost" ${act("event", e.id)}>Düzenle</button></div></article>`) : empty("İlk etkinliğini oluştur.")}</section>`;
   },
   async "yonetim-hedefler"() {
     const m = (await api.members()).filter((x) => x.status === "active"); goalActions(m);
@@ -260,6 +295,7 @@ const views = {
   },
 };
 const manage = (x) => isAdmin() || (can("uyeler") && x.role !== "admin" && !x.perms.length);
+const STAFF = { waiting: "Ödeme bekleniyor", declared: "Ödeme bildirildi", approved: "Onaylandı", cancelled: "İptal" };
 const STATUS = { pending: "Onay bekliyor", active: "Aktif", frozen: "Dondurulmuş" };
 const groups = (m, extra) => [...new Set([...m.map((x) => x.group_name), extra].filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
 const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-tanitim", "Tanıtım"], ["yonetim-yetkiler", "Yetkiler"]];
@@ -364,7 +400,7 @@ const common = {
   changePw: () => openSheet("Şifremi değiştir", pwField("Yeni şifre", "new-password"), { submit: async (v) => { checkPw(v.password); await api.changePassword(v.password); await done("Şifren değişti"); } }),
   async copy(v) { await navigator.clipboard.writeText(v); toast("Kopyalandı"); },
   async logout() { if (!api.demo) await unsubscribe().catch(() => {}); await api.signOut(); sheet.close(); S.me = null; S.member = null; S.auth = "giris"; await render(); },
-  delMe: () => ask("Hesabını sil", "Koşuların, sürelerin ve kayıtların silinir. Geri alınamaz.", "Hesabımı sil", async () => { await api.delMember(S.me.id); await common.logout(); }),
+  delMe: () => ask("Hesabını sil", "Koşuların, sürelerin ve hedeflerin silinir. Geri alınamaz. Kayıt formuyla katıldığın etkinliklerin kaydı düzenleyende kalır.", "Hesabımı sil", async () => { await api.delMember(S.me.id); await common.logout(); }),
   async asMember() { S.asMember = !S.asMember; if (S.asMember && location.hash.startsWith("#yonetim")) location.hash = "pano"; else await render(); },
   async auth(v) { S.auth = v; await render(); },
   async recheck() { S.me = await api.me(); await render(); if (S.me?.status === "pending") toast("Henüz onaylanmadı"); },
@@ -467,7 +503,7 @@ function syncPush() { if (!api.demo && ["active", "pending"].includes(S.me?.stat
   try {
     if (live && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(console.error);
-      navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim", "pano"].includes(e.data)) { openPage(e.data); } });
+      navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim", "pano", "etkinlikler", "yonetim-etkinlikler"].includes(e.data)) { openPage(e.data); } });
     }
     api = await (await import(live ? "./api.js" : "./demo.js")).create();
     S.me = await api.me(); await render(); syncPush();

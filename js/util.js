@@ -28,3 +28,28 @@ export const csv = (rows) => "\ufeff" + rows.map((r) => r.map((c) => {
   let s = String(c ?? ""); if (/^[=+\-@\t]/.test(s)) s = "'" + s; // Excel formül olarak çalıştırmasın
   return `"${s.replace(/"/g, '""')}"`;
 }).join(";")).join("\r\n");
+
+// Etkinlik kaydı (uygulama ve herkese açık sayfa ortak kullanır)
+export const money = (n) => new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: n % 1 ? 2 : 0 }).format(n);
+export const parsePhone = (v) => {
+  let d = String(v).replace(/[\s().-]/g, "");
+  if (/^00/.test(d)) d = "+" + d.slice(2);
+  if (/^0?5\d{9}$/.test(d)) d = "+90" + d.replace(/^0/, "");
+  else if (/^90\d{10}$/.test(d)) d = "+" + d;
+  return /^\+\d{10,15}$/.test(d) ? d : null;
+};
+export const parseIban = (v) => {
+  const s = String(v).replace(/\s/g, "").toUpperCase();
+  if (!/^TR\d{24}$/.test(s)) return null;
+  let m = 0; for (const c of (s.slice(4) + "2927" + s.slice(2, 4))) m = (m * 10 + +c) % 97; // T=29, R=27
+  return m === 1 ? s : null;
+};
+export const fmtIban = (s) => s.replace(/(.{4})(?=.)/g, "$1 ");
+export const REG = { waiting: "Ödeme bekleniyor", declared: "Ödeme kontrol ediliyor", approved: "Kaydın kesinleşti", cancelled: "Kayıt iptal edildi" };
+export const STEPS = (r) => html`<div class="status ${r.status}"><strong>${REG[r.status]}</strong><span>${{
+  waiting: "Yerin ayrıldı. Kaydının kesinleşmesi için ödemeyi yapıp aşağıdaki düğmeye bas.",
+  declared: "Ödeme bildirimin ulaştı. Yönetici hesabı kontrol edince burada onayı göreceksin.",
+  approved: `${r.name}, görüşmek üzere!`, cancelled: "Yeniden katılmak istersen tekrar kayıt olabilirsin.",
+}[r.status]}</span></div>`;
+const row = (label, value, copy) => html`<div><span>${label}</span><strong>${value}</strong><button type="button" class="link" data-act="copy" data-id="${copy}" data-copy="${copy}">Kopyala</button></div>`;
+export const payBox = (r) => r.iban ? html`<div class="pay">${row("Tutar", money(r.amount), String(r.amount))}${row("IBAN", fmtIban(r.iban), r.iban)}${row("Hesap adı", r.iban_name, r.iban_name)}${row("Açıklamaya yaz", `${r.ref} ${r.name}`, `${r.ref} ${r.name}`)}${r.pay_note && html`<p class="body">${r.pay_note}</p>`}</div>` : "";
