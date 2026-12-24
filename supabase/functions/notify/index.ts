@@ -72,6 +72,25 @@ Deno.serve(async (req) => {
       jobs.push({ to: subs.data.filter((s) => ids.has(s.user_id)), msg: { id: "onay", title: "Üyeliğin onaylandı", body: "Hoş geldin! Program, etkinlikler ve panon açıldı.", page: "pano" } });
     }
 
+    // Etkinlik kayıtları: ödeme bildirimi görevliye, onay kayıtlı üyeye
+    const declared = await db.from("registrations").update({ staff_due: false })
+      .eq("staff_due", true).select("full_name,status,events(title)");
+    if (declared.error) throw declared.error;
+    if (declared.data.length) {
+      // deno-lint-ignore no-explicit-any
+      const staff = subs.data.filter((s: any) => s.profiles.role === "admin" || s.profiles.perms.includes("etkinlikler"));
+      // deno-lint-ignore no-explicit-any
+      const lines = declared.data.map((r: any) => `${r.full_name}, ${r.events.title}${r.status === "declared" ? " (ödeme yaptı)" : ""}`);
+      jobs.push({ to: staff, msg: { id: "kayit-" + Date.now(), title: lines.length > 1 ? `${lines.length} etkinlik kaydı` : "Etkinlik kaydı", body: lines.join("\n").slice(0, 180), page: "yonetim-etkinlikler" } });
+    }
+    const paid = await db.from("registrations").update({ user_due: false })
+      .eq("user_due", true).select("id,user_id,events(title)");
+    if (paid.error) throw paid.error;
+    // deno-lint-ignore no-explicit-any
+    for (const r of paid.data as any[]) {
+      jobs.push({ to: subs.data.filter((s) => s.user_id === r.user_id), msg: { id: "odeme-" + r.id, title: "Kaydın kesinleşti", body: `${r.events.title}: ödemen onaylandı, görüşmek üzere!`, page: "etkinlikler" } });
+    }
+
     let sent = 0, failed = 0;
     for (const { to, msg } of jobs) {
       const payload = JSON.stringify(msg);
