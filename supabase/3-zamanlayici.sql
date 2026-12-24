@@ -1,4 +1,4 @@
--- Zamanı gelen duyuruları ve yeni kayıtları dakikada bir kontrol eder.
+-- Zamanı gelen duyuruları, yeni kayıtları ve onayları dakikada bir kontrol eder.
 select cron.schedule('duyuru-bildirimleri', '* * * * *', $$
   select net.http_post(
     url := 'https://hwnwatijpseefgxpejmn.supabase.co/functions/v1/notify',
@@ -6,5 +6,6 @@ select cron.schedule('duyuru-bildirimleri', '* * * * *', $$
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select cron_secret from public.push_config)),
     timeout_milliseconds := 30000)
   where exists (select 1 from public.announcements where notified_at is null and publish_at <= now())
-     or exists (select 1 from public.profiles where status = 'pending' and admin_notified_at is null);
+     or exists (select 1 from public.profiles where status = 'pending' and admin_notified_at is null)
+     or exists (select 1 from public.profiles where status = 'active' and welcome_due);
 $$);
