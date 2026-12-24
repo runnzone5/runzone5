@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.0.1 (24 Aralık 2026)
+
+- Üst çubukta yazı yerine RunZone5 logosu
+
 ## 1.0.0 (24 Aralık 2026)
 
 - Üyelik: e-posta ve telefonla kayıt, yönetici onayı, geçici şifre, vasıf ve izinler

@@ -109,3 +109,4 @@ fieldset{margin:0;padding:0;border:0}legend{padding:0;margin-bottom:4px;font-wei
 .join .btn { width: 100%; }
 .rows.codes li > button.code { display: grid; grid-template-columns: 1fr; justify-items: center; width: auto; min-height: 56px; padding: 6px 14px; border: 2px dashed var(--red); }
 .ver { margin: 14px 0 0; color: var(--mute); font-size: 14px; text-align: center; }
+.top img { display: block; width: auto; height: 42px; }
