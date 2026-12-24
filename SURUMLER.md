@@ -1,0 +1,14 @@
+# Sürümler
+
+Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
+Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
+
+## 1.0.0 (24 Aralık 2026)
+
+- Üyelik: e-posta ve telefonla kayıt, yönetici onayı, geçici şifre, vasıf ve izinler
+- Pano: haftalık ve aylık hedef km, koşu kaydı, en iyi süreler
+- Haftalık program, duyurular ve telefona bildirim
+- Etkinlikler: tek dokunuşla katılım veya kayıt formu, 1-3 kişilik kayıt, ücret hesabı, IBAN ile ödeme bildirimi ve onayı
+- Misafir sayfası: etkinlikler, üye avantajları, sponsorlar, yarış indirimleri, künye
+- Google Sheet kopyası: üyeler `app_kayit`, özel etkinlikler ayrı dosya
+- Yeni sürümün kendiliğinden yüklenmesi
