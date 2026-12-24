@@ -79,3 +79,32 @@ fieldset{margin:0;padding:0;border:0}legend{padding:0;margin-bottom:4px;font-wei
 .guest { border-top: 1px solid var(--line); padding-top: 16px; }
 .guest p { margin: 0 0 10px; color: var(--mute); }
 .guest .btn { width: 100%; }
+.vitrin { padding-bottom: 60px; }
+.vitrin .hero { padding: 22px 0 30px; }
+.vitrin .hero img { display: block; width: min(250px, 70%); height: auto; }
+.vitrin .hero h1 { font-size: clamp(46px, 14vw, 76px); line-height: 1; margin: 16px 0 10px; }
+.vitrin .hero .btn { margin-top: 18px; }
+.vitrin .event h2 { font-size: 24px; }
+.good { border-top: 2px solid var(--ink); }
+.good li { padding: 12px 0 12px 20px; border-bottom: 1px solid var(--line); position: relative; }
+.good li::before { content: ""; position: absolute; inset: 12px auto 12px 0; width: 6px; border-radius: 3px; background: #a9b4bd; }
+.good li:nth-child(5n+2)::before { background: #3d8fe0; }
+.good li:nth-child(5n+3)::before { background: #2fb378; }
+.good li:nth-child(5n+4)::before { background: #f59a33; }
+.good li:nth-child(5n+5)::before { background: #ec3d33; }
+.codes { border-top: 2px solid var(--ink); }
+.codes li { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 12px 0; }
+.codes div > span { display: block; color: var(--mute); font-size: 15px; }
+.codes .code { display: grid; justify-items: center; max-width: 170px; margin: 0; padding: 8px 14px; border: 2px dashed var(--red); border-radius: 6px; background: none; font: 700 22px/1.15 BC, sans-serif; letter-spacing: normal; overflow-wrap: anywhere; }
+.codes .code i { font-style: normal; letter-spacing: 3px; }
+.codes .code small { font: 14px/1.3 B, sans-serif; }
+.facts { margin: 0; border-top: 2px solid var(--ink); }
+.facts div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.facts dt { color: var(--mute); }
+.facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.facts dd:only-child { grid-column: 1 / -1; }
+.join { display: grid; justify-items: start; margin: 32px 0 8px; }
+.join h2 { margin-top: 0; }
+.join p { margin-bottom: 14px; }
+.join .btn { width: 100%; }
+.rows.codes li > button.code { display: grid; grid-template-columns: 1fr; justify-items: center; width: auto; min-height: 56px; padding: 6px 14px; border: 2px dashed var(--red); }
