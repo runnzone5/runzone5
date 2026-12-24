@@ -465,7 +465,7 @@ async function render() {
     try { inf = await api.info(); } catch (x) { console.error(x); }
     if (t !== token) return;
     const on = pushable() && Notification.permission === "granted" && store.get("rz5-push") === "on";
-    app.innerHTML = html`<header class="top"><div class="in"><strong>RunZone5</strong><button class="link light" ${act("logout")}>Çıkış yap</button></div></header><main class="wait"><section class="hero"><div class="in"><h1>Onay bekleniyor</h1><p>Merhaba ${S.me.full_name.split(" ")[0]}, kaydın yöneticiye ulaştı.</p>${on ? html`<p><b>Onaylanınca telefonuna bildirim gelecek.</b></p>` : ios && !standalone() ? html`<p>Onaylanınca haber almak için: Paylaş, Ana Ekrana Ekle, sonra uygulamayı oradan aç.</p>` : pushable() && html`<button class="btn" ${act("push")}>Onaylanınca haber ver</button>`}<button class="btn ghost" ${act("recheck")}>Tekrar kontrol et</button></div></section>
+    app.innerHTML = html`<header class="top"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><button class="link light" ${act("logout")}>Çıkış yap</button></div></header><main class="wait"><section class="hero"><div class="in"><h1>Onay bekleniyor</h1><p>Merhaba ${S.me.full_name.split(" ")[0]}, kaydın yöneticiye ulaştı.</p>${on ? html`<p><b>Onaylanınca telefonuna bildirim gelecek.</b></p>` : ios && !standalone() ? html`<p>Onaylanınca haber almak için: Paylaş, Ana Ekrana Ekle, sonra uygulamayı oradan aç.</p>` : pushable() && html`<button class="btn" ${act("push")}>Onaylanınca haber ver</button>`}<button class="btn ghost" ${act("recheck")}>Tekrar kontrol et</button></div></section>
       <section class="in">${inf.about && html`<h2>RunZone5</h2><p class="body">${inf.about}</p>`}${sponsorView(inf.sponsors)}${insta}</section></main>`;
     return;
   }
@@ -482,7 +482,7 @@ async function render() {
   if (t !== token) { if (!Object.keys(actions).length) actions = old; return; }
   const tabs = sections().length ? [...TABS, ADM] : TABS, sx = $(".sub")?.scrollLeft || 0;
   app.innerHTML = html`${api.demo && html`<div class="demo"><span>Demo: örnek veriler, yenileyince sıfırlanır</span><button ${act("asMember")}>${S.asMember ? "Admin ol" : "Üye gözüyle bak"}</button></div>`}
-    <header class="top"><div class="in"><strong>RunZone5</strong><button class="me" ${act("profile")} aria-label="Profil ve ayarlar">${S.me.full_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("")}</button></div></header>
+    <header class="top"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><button class="me" ${act("profile")} aria-label="Profil ve ayarlar">${S.me.full_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("")}</button></div></header>
     <main class="${r}">${body}</main>
     <nav class="tabs" aria-label="Ana menü">${tabs.map(([k, n, p]) => html`<a href="#${k}" ${(k === "yonetim" ? r.startsWith(k) : r === k) ? html`aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}${k === "duyurular" && S.unread && html`<i class="dot" aria-label="okunmamış"></i>`}</a>`)}</nav>`;
   const sub = $(".sub"); if (sub) { sub.scrollLeft = sx; const c = $("[aria-current]", sub); if (c.offsetLeft + c.offsetWidth > sub.scrollLeft + sub.clientWidth || c.offsetLeft < sub.scrollLeft) sub.scrollLeft = c.offsetLeft - 16; }
