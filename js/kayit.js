@@ -1,6 +1,6 @@
 // Herkese açık etkinlik kaydı. ?e=KOD: form, #ANAHTAR: kişinin kendi kayıt sayfası.
 import { html, when, money, parsePhone, payBox, STEPS, peopleFields, bindPeople, readGuests, party, insta, sponsorView, lines, until } from "./util.js";
-const C = window.APP_CONFIG, root = document.getElementById("kayit"), code = new URLSearchParams(location.search).get("e");
+const C = window.APP_CONFIG, root = document.getElementById("kayit"), bar = document.querySelector(".top"), code = new URLSearchParams(location.search).get("e");
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* gizli mod */ } } };
 const key = "rz5-kayit-" + code;
 async function rpc(name, body) {
@@ -19,7 +19,7 @@ const home = html`<p><a class="link" href="kayit.html">‹ Tüm etkinlikler ve R
 async function showList() {
   const [list, v] = await Promise.all([rpc("public_events", {}), rpc("public_showcase", {})]), good = lines(v.benefits), facts = lines(v.facts);
   const join = html`<a class="btn" href="./#uye-ol">Üye ol</a>`;
-  root.className = "vitrin";
+  bar.hidden = true; root.className = "vitrin";
   root.innerHTML = html`<section class="hero"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><h1>${v.slogan}</h1>${v.intro && html`<p class="body">${v.intro}</p>`}${join}</div></section><div class="in">
     <h2>Etkinlikler</h2>${list.length ? list.map((e) => html`<article class="event"><h2>${e.title}</h2><p class="meta">${when(e.starts_at)}${e.place && ` · ${e.place}`}</p><div class="foot"><span>${e.price ? `${money(e.price)} kişi başı` : "Ücretsiz"}</span>${e.full ? html`<span class="tag">Kontenjan doldu</span>` : html`<a class="btn" href="?e=${e.code}">Misafir olarak katıl</a>`}</div></article>`) : html`<p class="empty">Şu an misafir kaydına açık etkinlik yok. Yenileri için bizi takip et.</p>`}
     ${good.length ? html`<h2>Üye olunca</h2><ul class="good">${good.map((x) => html`<li>${x}</li>`)}</ul>` : ""}
@@ -30,7 +30,7 @@ async function showList() {
 }
 async function showForm(other) {
   if (!code) return showList();
-  root.className = "in signup";
+  bar.hidden = false; root.className = "in signup";
   let me = {}; if (!other) try { me = JSON.parse(store.get("rz5-ben")) || {}; } catch { /* üye değil */ }
   const e = code && await rpc("public_event", { p_code: code });
   if (!e) { root.innerHTML = html`<h1>Etkinlik bulunamadı</h1><p>Bağlantı eksik kopyalanmış veya etkinlik kaldırılmış olabilir.</p>${home}`; return; }
@@ -61,6 +61,7 @@ async function showForm(other) {
 async function showStatus(token) {
   const r = await rpc("registration_status", { p_token: token });
   if (!r) { store.set(key, null); history.replaceState(null, "", location.pathname + location.search); return showForm(); }
+  bar.hidden = false;
   root.innerHTML = html`${head(r)}${STEPS(r)}${party(r)}${payBox(r)}
     <div class="fields">${r.status === "waiting" ? html`<button class="btn" data-do="paid">Ödemeyi yaptım</button>` : ""}
     ${r.status !== "cancelled" && html`<button class="btn ghost" data-do="link">Bu sayfanın bağlantısını kopyala</button><p class="hint">Kaydının durumunu görmek için bu sayfayı sakla. Bağlantı sana özeldir.</p>`}
