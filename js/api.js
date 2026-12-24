@@ -78,10 +78,12 @@ export async function create() {
       : sb.from("goals").delete().in("user_id", users).eq("period", period))),
 
     info: async () => {
-      const [a, s] = await Promise.all([sb.from("site_info").select("about").maybeSingle(), sb.from("sponsors").select("*").order("sort").order("id")]);
-      return { about: ok(a)?.about || "", sponsors: ok(s) };
+      const [a, s, c] = await Promise.all([sb.from("site_info").select("*").maybeSingle(), sb.from("sponsors").select("*").order("sort").order("id"), sb.from("race_codes").select("*").order("valid_until").order("id")]);
+      return { about: "", ...ok(a), sponsors: ok(s), codes: ok(c) };
     },
     saveAbout: async (about) => ok(await sb.from("site_info").update({ about }).eq("id", true)),
+    saveInfo: async (v) => ok(await sb.from("site_info").update(v).eq("id", true)),
+    saveCode: save("race_codes"), delCode: del("race_codes"),
     saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
 
     members: async () => ok(await sb.from("profiles").select("*,goals(period,km)").order("full_name")),

@@ -20,6 +20,7 @@ export async function create() {
       { id: id(), title: "Doğa Yürüyüşü", detail: "Yaklaşık 12 km, orta seviye. Kaymaz ayakkabı gerekli.", place: "Göl kenarı otoparkı", starts_at: fromInput(addDays(today, 11) + "T09:00"), capacity: 40, who: ["u1", "u2"] },
       { id: id(), title: "10K deneme koşusu", detail: "Süre tutulacak, sonuçlar panona işlenebilir.", place: "Sahil parkuru", starts_at: fromInput(addDays(today, 18) + "T08:30"), capacity: 3, who: ["u1", "u2", "u3"] }],
     runs: [], goals: [], bests: [], about: "Grubumuza hoş geldin! Bu yazıyı Yönetim > Tanıtım bölümünden değiştirebilirsin.",
+    site: { slogan: "Birlikte koşuyoruz", intro: "Örnek tanıtım.", benefits: "Haftalık program\nHedef km", facts: "Şehir: Örnek" }, codes: [{ id: 1, race: "Örnek Maraton", discount: "%20 indirim", code: "ORNEK20", url: null, valid_until: addDays(today, 30) }],
     sponsors: [{ id: 1, name: "Örnek Spor", detail: "Üyelere mağazada %10 indirim", url: "https://example.com", logo: null, sort: 1 }, { id: 2, name: "Örnek Kahve", detail: "", url: null, logo: null, sort: 2 }],
   };
   people.slice(0, 4).forEach((p, i) => {
@@ -62,7 +63,7 @@ export async function create() {
     saveBest: async (b) => { db.bests = db.bests.filter((x) => !(x.user_id === b.user_id && x.distance === b.distance)); db.bests.push(b); },
     delBest: async (u, d) => { db.bests = db.bests.filter((x) => !(x.user_id === u && x.distance === d)); },
     setGoal: async (us, period, km) => { db.goals = db.goals.filter((g) => !(us.includes(g.user_id) && g.period === period)); if (km) us.forEach((user_id) => db.goals.push({ user_id, period, km })); },
-    info: async () => copy({ about: db.about, sponsors: db.sponsors.sort((a, b) => a.sort - b.sort) }), saveAbout: async (t) => { db.about = t; }, saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
+    info: async () => copy({ about: db.about, ...db.site, codes: db.codes, sponsors: db.sponsors.sort((a, b) => a.sort - b.sort) }), saveAbout: async (t) => { db.about = t; }, saveInfo: async (v) => { Object.assign(db.site, v); }, saveCode: save("codes"), delCode: del("codes"), saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
     members: async () => copy(people.map((p) => ({ ...p, goals: db.goals.filter((g) => g.user_id === p.id) })).sort((a, b) => a.full_name.localeCompare(b.full_name, "tr"))),
     updateMember: async (m) => { if (m.id === me.id && m.status !== "active") throw new Error("Admin hesabı dondurulamaz"); const { full_name, status, group_name } = m; Object.assign(people.find((p) => p.id === m.id), { full_name, status, group_name }); },
     setRole: async (i, title, perms) => { Object.assign(people.find((p) => p.id === i), { title: title || null, perms }); },

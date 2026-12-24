@@ -1,9 +1,9 @@
-import { html, isoDay, addDays, monday, dayText, when, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv, money, parsePhone, fmtPhone, parseIban, fmtIban, STEPS, payBox, peopleFields, bindPeople, readGuests, party } from "./util.js";
+import { html, isoDay, addDays, monday, dayText, when, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv, money, parsePhone, fmtPhone, parseIban, fmtIban, STEPS, payBox, peopleFields, bindPeople, readGuests, party, insta, sponsorView, lines, until } from "./util.js";
 const CFG = window.APP_CONFIG || {};
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), sheet = $("#sheet");
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* gizli mod */ } } };
-const S = { me: null, week: monday(), member: null, asMember: false, auth: "giris", unread: false, install: null, q: "" };
+const S = { me: null, week: monday(), member: null, asMember: false, auth: location.hash === "#uye-ol" ? "kayit" : "giris", unread: false, install: null, q: "" };
 let api, actions = {}, token = 0;
 
 const isAdmin = () => S.me?.role === "admin" && !S.asMember;
@@ -42,13 +42,13 @@ const area = (label, name, value = "", max = 2000) => html`<label>${label}<texta
 const select = (label, name, opts, value) => html`<label>${label}<select name="${name}">${opts.map(([v, t]) => html`<option value="${v}" ${v === value ? html`selected` : ""}>${t}</option>`)}</select></label>`;
 const phoneField = (v, hint) => field("Telefon", "phone", fmtPhone(v), html`type="tel" autocomplete="tel" placeholder="05xx xxx xx xx"`, hint);
 const readPhone = (v) => need(parsePhone(v.phone), "Telefonu 05xx xxx xx xx gibi yaz");
+const readUrl = (v) => {
+  let u = v.trim(); if (!u) return null;
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  if (!/^https?:\/\/[^\s"<>]+\.[^\s"<>]+$/.test(u)) throw new Error("Adresi https://ornek.com gibi yaz");
+  return u;
+};
 const T = (t) => html`type="${t}"`;
-
-const insta = html`<a class="insta" href="https://www.instagram.com/runnzone5" target="_blank" rel="noopener"><strong>Instagram'da takip et</strong><span>@runnzone5</span></a>`;
-const sponsorView = (list) => list.length ? html`<h2>Sponsorlarımız</h2><div class="sponsors">${list.map((s) => {
-  const body = html`${s.logo ? html`<img src="${s.logo}" alt="${s.name}">` : html`<strong>${s.name}</strong>`}${(s.logo || s.detail) && html`<span>${s.logo ? html`<b>${s.name}</b>` : ""}${s.detail}</span>`}`;
-  return s.url ? html`<a href="${s.url}" target="_blank" rel="noopener">${body}</a>` : html`<div>${body}</div>`;
-})}</div>` : "";
 
 // Parçalar ------------------------------------------------------------------
 const act = (name, id = "") => html`data-act="${name}" data-id="${id}"`;
@@ -125,8 +125,9 @@ const views = {
   async pano() {
     const [d, ev, an, inf] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info()]);
     boardActions(d, S.me.id); setUnread(an);
+    const codes = inf.codes.filter((c) => !c.valid_until || c.valid_until >= isoDay());
     const next = ev.find((e) => e.joined && new Date(e.starts_at) > new Date());
-    return html`${helpCard()}${boardView(d, true)}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${sponsorView(inf.sponsors)}${insta}</section>`;
+    return html`${helpCard()}${boardView(d, true)}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<h2>Yarış indirimleri</h2><ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Kayıt sayfası</a>`}</div><button class="code" ${act("copy", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>` : ""}${sponsorView(inf.sponsors)}${insta}</section>`;
   },
   async program() {
     let list = await api.sessions(S.week, addDays(S.week, 6));
@@ -274,23 +275,34 @@ const views = {
   async "yonetim-tanitim"() {
     const inf = await api.info();
     actions.about = () => openSheet("Tanıtım yazısı", area("Onay bekleyenlerin göreceği yazı", "about", inf.about, 4000), { submit: async (v) => { await api.saveAbout(v.about.trim()); await done("Yazı kaydedildi"); } });
+    actions.showcase = () => openSheet("Misafir sayfası", html`${field("Slogan", "slogan", inf.slogan, html`maxlength="80"`)}${area("Kısa tanıtım", "intro", inf.intro, 1000)}${area("Üyelere özel avantajlar", "benefits", inf.benefits, 2000)}<small>Her satıra bir avantaj yaz.</small>${area("Künye", "facts", inf.facts, 1500)}<small>Her satıra bir bilgi yaz. Örnek:<br>Kuruluş: yıl<br>Şehir: şehir adı<br>Antrenman günleri: günler<br>İletişim: numara veya e-posta</small>`, {
+      submit: async (v) => { const t = (x) => x.replace(/\r/g, "").trim(); await api.saveInfo({ slogan: need(t(v.slogan), "Slogan yaz"), intro: t(v.intro), benefits: t(v.benefits), facts: t(v.facts) }); await done("Misafir sayfası kaydedildi"); },
+    });
+    actions.code = (id) => {
+      const c = inf.codes.find((x) => x.id == id) || {};
+      openSheet(c.id ? "İndirim kodunu düzenle" : "İndirim kodu ekle", html`${field("Yarış", "race", c.race, html`maxlength="100"`)}${field("İndirim", "discount", c.discount, html`maxlength="80" placeholder="%20 indirim"`, "Misafirler de görür. Kodu buraya yazma.")}${field("Kod", "code", c.code, html`maxlength="60" autocapitalize="characters" autocomplete="off"`, "Yalnızca üyeler görür.")}${field("Son gün (isteğe bağlı)", "valid_until", c.valid_until, T("date"))}${field("Yarışın kayıt adresi (isteğe bağlı)", "url", c.url, html`inputmode="url" maxlength="300" placeholder="https://..."`)}`, {
+        extra: c.id && html`<button type="button" class="btn ghost" ${act("delCode", c.id)}>Sil</button>`,
+        submit: async (v) => { await api.saveCode({ id: c.id, race: need(v.race.trim(), "Yarışın adını yaz"), discount: need(v.discount.trim(), "İndirimi yaz"), code: need(v.code.trim(), "Kodu yaz"), valid_until: v.valid_until || null, url: readUrl(v.url) }); await done("İndirim kodu kaydedildi"); },
+      });
+    };
+    actions.delCode = (id) => ask("İndirim kodunu sil", "Kod üyelerin ekranından kalkar.", "Sil", async () => { await api.delCode(+id); await done("İndirim kodu silindi"); });
     actions.sponsor = (id) => {
       const s = inf.sponsors.find((x) => x.id == id) || {};
       openSheet(s.id ? "Sponsoru düzenle" : "Sponsor ekle", html`${field("Sponsor adı", "name", s.name, html`maxlength="80"`)}<label>Logo<input type="file" name="file" accept="image/png,image/jpeg,image/webp"><small>${s.logo ? "Yeni dosya seçmezsen mevcut logo kalır." : "PNG, JPG veya WebP. Seçmezsen adı yazılır."}</small></label>${s.logo && html`<label class="check"><input type="checkbox" name="nologo"><span>Mevcut logoyu kaldır</span></label>`}${field("Web sitesi veya Instagram adresi (isteğe bağlı)", "url", s.url, html`inputmode="url" maxlength="300" placeholder="https://..."`)}${field("Kısa açıklama (isteğe bağlı)", "detail", s.detail, html`maxlength="300" placeholder="Üyelere %10 indirim"`)}${field("Sıra", "sort", s.sort ?? inf.sponsors.length + 1, html`inputmode="numeric"`, "Küçük sayı önce görünür.")}`, {
         extra: s.id && html`<button type="button" class="btn ghost" ${act("delSponsor", s.id)}>Sil</button>`,
         submit: async (v) => {
-          const name = need(v.name.trim(), "Sponsor adını yaz"); let url = v.url.trim();
-          if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
-          if (url && !/^https?:\/\/[^\s"<>]+\.[^\s"<>]+$/.test(url)) throw new Error("Adresi https://ornek.com gibi yaz");
+          const name = need(v.name.trim(), "Sponsor adını yaz"), url = readUrl(v.url);
           if (!/^\d{1,4}$/.test(v.sort.trim())) throw new Error("Sırayı sayı olarak yaz");
           const logo = v.file?.size ? await shrink(v.file) : v.nologo ? null : s.logo || null;
-          await api.saveSponsor({ id: s.id, name, url: url || null, detail: v.detail.trim(), sort: +v.sort, logo }); await done("Sponsor kaydedildi");
+          await api.saveSponsor({ id: s.id, name, url, detail: v.detail.trim(), sort: +v.sort, logo }); await done("Sponsor kaydedildi");
         },
       });
     };
     actions.delSponsor = (id) => ask("Sponsoru sil", "Sponsor herkesin ekranından kalkar.", "Sil", async () => { await api.delSponsor(+id); await done("Sponsor silindi"); });
-    return html`<section class="in">${adminNav("yonetim-tanitim")}<h1>Tanıtım</h1><h2>Onay bekleyen ekranı</h2><p class="hint">Kayıt olup onay bekleyenler bu yazıyı, sponsorları ve Instagram bağlantısını görür.</p><p class="body quote">${inf.about || "Yazı yok."}</p><button class="btn ghost" ${act("about")}>Yazıyı düzenle</button>
-      <h2>Sponsorlar</h2><p class="hint">Üyelerin Pano ekranında ve onay bekleyen ekranında görünür.</p><button class="btn" ${act("sponsor")}>Sponsor ekle</button>${inf.sponsors.length ? html`<ul class="rows">${inf.sponsors.map((s) => html`<li><button ${act("sponsor", s.id)}><strong>${s.name}</strong><span>${s.url || "Bağlantı yok"}</span><em class="tag">${s.logo ? "Logolu" : "Logosuz"}</em></button></li>`)}</ul>` : empty("Henüz sponsor yok.")}</section>`;
+    return html`<section class="in">${adminNav("yonetim-tanitim")}<h1>Tanıtım</h1><h2>Misafir sayfası</h2><p class="hint">Üye olmayanlar etkinliklerle birlikte buradaki bilgileri görür.</p><div class="btns"><button class="btn" ${act("showcase")}>Yazıları düzenle</button><a class="btn ghost" href="kayit.html" target="_blank" rel="noopener">Sayfayı gör</a></div>
+      <h2>Yarış indirimleri</h2><p class="hint">Kodu yalnızca üyeler görür. Misafirler yarışın adını ve indirimi görür, kod gizli kalır.</p><button class="btn" ${act("code")}>İndirim kodu ekle</button>${inf.codes.length ? html`<ul class="rows">${inf.codes.map((c) => html`<li><button ${act("code", c.id)}><strong>${c.race}</strong><span>${[c.discount, c.code, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.valid_until && c.valid_until < isoDay() && html`<em class="tag">Süresi doldu</em>`}</button></li>`)}</ul>` : empty("Henüz indirim kodu yok.")}
+      <h2>Onay bekleyen ekranı</h2><p class="hint">Kayıt olup onay bekleyenler bu yazıyı, sponsorları ve Instagram bağlantısını görür.</p><p class="body quote">${inf.about || "Yazı yok."}</p><button class="btn ghost" ${act("about")}>Yazıyı düzenle</button>
+      <h2>Sponsorlar</h2><p class="hint">Misafir sayfasında, üyelerin Pano ekranında ve onay bekleyen ekranında görünür.</p><button class="btn" ${act("sponsor")}>Sponsor ekle</button>${inf.sponsors.length ? html`<ul class="rows">${inf.sponsors.map((s) => html`<li><button ${act("sponsor", s.id)}><strong>${s.name}</strong><span>${s.url || "Bağlantı yok"}</span><em class="tag">${s.logo ? "Logolu" : "Logosuz"}</em></button></li>`)}</ul>` : empty("Henüz sponsor yok.")}</section>`;
   },
   async "yonetim-yetkiler"() {
     const m = (await api.members()).filter((x) => x.status === "active"); roleActions(m);
@@ -423,7 +435,7 @@ function authView() {
     unuttum: [null, html`<h2>Şifreni mi unuttun?</h2><p>Grup yöneticine yaz, sana geçici bir şifre versin. Onunla girince kendi yeni şifreni belirlersin.</p>`, html`<button class="btn" type="button" ${act("auth", "giris")}>Girişe dön</button>`],
     yeni: ["Kaydet ve devam et", html`<h2>Yeni şifreni belirle</h2><p>Geçici şifreyle giriş yaptın. Devam etmek için kendi şifreni yaz.</p>${pw("Yeni şifre", "new-password")}`, html`<button class="link" type="button" ${act("logout")}>Çıkış yap</button>`],
   }[m];
-  return html`<main class="auth"><div class="brand"><h1><picture><source srcset="icons/logo-koyu.png" media="(prefers-color-scheme: dark)"><img src="icons/logo.png" alt="RunZone5" width="600" height="248"></picture></h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p>${F[0] && html`<button class="btn">${F[0]}</button>`}${F[2]}${!api.demo && ["giris", "kayit"].includes(m) && html`<div class="guest"><p>Üye değil misin, sadece etkinliğe mi katılacaksın?</p><a class="btn ghost" href="kayit.html">Misafir olarak katıl</a></div>`}</form>${insta}</main>`;
+  return html`<main class="auth"><div class="brand"><h1><picture><source srcset="icons/logo-koyu.png" media="(prefers-color-scheme: dark)"><img src="icons/logo.png" alt="RunZone5" width="600" height="248"></picture></h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p>${F[0] && html`<button class="btn">${F[0]}</button>`}${F[2]}${!api.demo && ["giris", "kayit"].includes(m) && html`<div class="guest"><p>Etkinliklere katıl, üye avantajlarını ve RunZone5'i tanı.</p><a class="btn ghost" href="kayit.html">Misafir olarak katıl</a></div>`}</form>${insta}</main>`;
 }
 async function submitAuth(f) {
   const v = Object.fromEntries(new FormData(f)), b = $(".btn", f), err = $(".err", f);

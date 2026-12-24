@@ -73,3 +73,12 @@ export const STEPS = (r) => html`<div class="status ${r.status}"><strong>${REG[r
 }[r.status]}</span></div>`;
 const row = (label, value, copy) => html`<div><span>${label}</span><strong>${value}</strong><button type="button" class="link" data-act="copy" data-id="${copy}" data-copy="${copy}">Kopyala</button></div>`;
 export const payBox = (r) => r.iban ? html`<div class="pay">${row("Tutar", money(r.amount), String(r.amount))}${row("IBAN", fmtIban(r.iban), r.iban)}${row("Hesap adı", r.iban_name, r.iban_name)}${row("Açıklamaya yaz", `${r.ref} ${r.name}`, `${r.ref} ${r.name}`)}${r.pay_note && html`<p class="body">${r.pay_note}</p>`}</div>` : "";
+
+// Vitrin ve pano ortak parçaları
+export const insta = html`<a class="insta" href="https://www.instagram.com/runnzone5" target="_blank" rel="noopener"><strong>Instagram'da takip et</strong><span>@runnzone5</span></a>`;
+export const sponsorView = (list) => list.length ? html`<h2>Sponsorlarımız</h2><div class="sponsors">${list.map((s) => {
+  const body = html`${s.logo ? html`<img src="${s.logo}" alt="${s.name}">` : html`<strong>${s.name}</strong>`}${(s.logo || s.detail) && html`<span>${s.logo ? html`<b>${s.name}</b>` : ""}${s.detail}</span>`}`;
+  return s.url ? html`<a href="${s.url}" target="_blank" rel="noopener">${body}</a>` : html`<div>${body}</div>`;
+})}</div>` : "";
+export const lines = (t) => (t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+export const until = (d) => d ? `Son gün ${dayText(d)}` : "";

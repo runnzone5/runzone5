@@ -1,5 +1,5 @@
 // Herkese açık etkinlik kaydı. ?e=KOD: form, #ANAHTAR: kişinin kendi kayıt sayfası.
-import { html, when, money, parsePhone, payBox, STEPS, peopleFields, bindPeople, readGuests, party } from "./util.js";
+import { html, when, money, parsePhone, payBox, STEPS, peopleFields, bindPeople, readGuests, party, insta, sponsorView, lines, until } from "./util.js";
 const C = window.APP_CONFIG, root = document.getElementById("kayit"), code = new URLSearchParams(location.search).get("e");
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* gizli mod */ } } };
 const key = "rz5-kayit-" + code;
@@ -14,14 +14,23 @@ async function rpc(name, body) {
 let tt; const toast = (m) => { const t = document.getElementById("toast"); t.textContent = m; t.className = "on"; clearTimeout(tt); tt = setTimeout(() => { t.className = ""; }, 3500); };
 const head = (e) => html`<h1>${e.title}</h1><p class="meta">${when(e.starts_at)}${e.place && ` · ${e.place}`}</p>`;
 
-const home = html`<p><a class="link" href="./">‹ Uygulamaya dön</a></p>`;
+const home = html`<p><a class="link" href="kayit.html">‹ Tüm etkinlikler ve RunZone5</a></p>`;
+// Vitrin: etkinlikler, üye avantajları, indirimler, sponsorlar, künye
 async function showList() {
-  const list = await rpc("public_events", {});
-  root.innerHTML = html`<h1>Misafir olarak katıl</h1><p class="body">Üye olman gerekmez. Etkinliği seç, bilgilerini yaz.</p>
-    ${list.length ? list.map((e) => html`<article class="event"><h2>${e.title}</h2><p class="meta">${when(e.starts_at)}${e.place && ` · ${e.place}`}</p><div class="foot"><span>${e.price ? `${money(e.price)} kişi başı` : "Ücretsiz"}</span>${e.full ? html`<span class="tag">Kontenjan doldu</span>` : html`<a class="btn" href="?e=${e.code}">Misafir olarak katıl</a>`}</div></article>`) : html`<p class="empty">Şu an misafir kaydına açık etkinlik yok.</p>`}${home}`;
+  const [list, v] = await Promise.all([rpc("public_events", {}), rpc("public_showcase", {})]), good = lines(v.benefits), facts = lines(v.facts);
+  const join = html`<a class="btn" href="./#uye-ol">Üye ol</a>`;
+  root.className = "vitrin";
+  root.innerHTML = html`<section class="hero"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><h1>${v.slogan}</h1>${v.intro && html`<p class="body">${v.intro}</p>`}${join}</div></section><div class="in">
+    <h2>Etkinlikler</h2>${list.length ? list.map((e) => html`<article class="event"><h2>${e.title}</h2><p class="meta">${when(e.starts_at)}${e.place && ` · ${e.place}`}</p><div class="foot"><span>${e.price ? `${money(e.price)} kişi başı` : "Ücretsiz"}</span>${e.full ? html`<span class="tag">Kontenjan doldu</span>` : html`<a class="btn" href="?e=${e.code}">Misafir olarak katıl</a>`}</div></article>`) : html`<p class="empty">Şu an misafir kaydına açık etkinlik yok. Yenileri için bizi takip et.</p>`}
+    ${good.length ? html`<h2>Üye olunca</h2><ul class="good">${good.map((x) => html`<li>${x}</li>`)}</ul>` : ""}
+    ${v.codes.length ? html`<h2>Yarışlarda üyelere özel indirim</h2><ul class="rows codes">${v.codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span></div><span class="code"><i aria-hidden="true">•••••</i><small>Kod üyelere açık</small></span></li>`)}</ul>` : ""}
+    ${sponsorView(v.sponsors)}
+    ${facts.length ? html`<h2>RunZone5 künyesi</h2><dl class="facts">${facts.map((x) => { const i = x.indexOf(":"); return i > 0 ? html`<div><dt>${x.slice(0, i).trim()}</dt><dd>${x.slice(i + 1).trim()}</dd></div>` : html`<div><dd>${x}</dd></div>`; })}</dl>` : ""}
+    <div class="join"><h2>Aramıza katıl</h2><p>Kaydını yap, yönetici onaylayınca hepsi açılır.</p>${join}<a class="link" href="./">Zaten üyeyim, giriş yap</a></div>${insta}</div>`;
 }
 async function showForm(other) {
   if (!code) return showList();
+  root.className = "in signup";
   let me = {}; if (!other) try { me = JSON.parse(store.get("rz5-ben")) || {}; } catch { /* üye değil */ }
   const e = code && await rpc("public_event", { p_code: code });
   if (!e) { root.innerHTML = html`<h1>Etkinlik bulunamadı</h1><p>Bağlantı eksik kopyalanmış veya etkinlik kaldırılmış olabilir.</p>${home}`; return; }
