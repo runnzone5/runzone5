@@ -117,3 +117,10 @@ fieldset{margin:0;padding:0;border:0}legend{padding:0;margin-bottom:4px;font-wei
 .prog .blank { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .btn + .prog { margin-top: 20px; }
 .past summary { min-height: 48px; padding: 12px 0; color: var(--redt); font-weight: 600; cursor: pointer; }
+.week { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0; text-align: center; }
+.week small { display: block; }
+.icon:disabled { opacity: .35; cursor: default; }
+.hero .btn + .btn { margin-top: 10px; }
+.hero .ghost { color: #fff; border-color: #5a5d67; }
+th:last-child { text-align: end; padding-inline-end: 0; }
+td small { white-space: nowrap; }
