@@ -71,3 +71,11 @@ fieldset{margin:0;padding:0;border:0}legend{padding:0;margin-bottom:4px;font-wei
 .onlyform{display:none}form:has([name=signup] option[value=form]:checked) .onlyform{display:grid}
 .regs .btns{align-items:center;margin-top:8px;gap:8px 14px}.tag.declared{background:var(--red);color:#fff}.tag.approved{background:#17663f;color:#fff}
 .btns+.event{margin-top:18px}
+.meta a { color: inherit; }
+[hidden] { display: none !important; }
+.price small { font-size: 18px; color: var(--mute); }
+.total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; padding: 10px 0; border-block: 1px solid var(--line); }
+.total strong { font: 700 28px/1.1 BC, sans-serif; }
+.guest { border-top: 1px solid var(--line); padding-top: 16px; }
+.guest p { margin: 0 0 10px; color: var(--mute); }
+.guest .btn { width: 100%; }
