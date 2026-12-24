@@ -94,7 +94,7 @@ export async function create() {
     requestExport: async () => ok(await sb.rpc("admin_request_export")),
     exportStatus: async () => ok(await sb.rpc("admin_export_status")),
     newExportKey: async () => ok(await sb.rpc("admin_new_export_key")),
-    weekKm: async (from) => ok(await sb.from("runs").select("user_id,km").gte("day", from).limit(5000)),
+    kmTotals: async (week, month) => ok(await sb.rpc("km_totals", { p_week: week, p_month: month })),
 
     savePush: async (s) => ok(await sb.rpc("save_push", { p_endpoint: s.endpoint, p_p256dh: s.keys.p256dh, p_auth: s.keys.auth })),
     delPush: async (endpoint) => ok(await sb.from("push_subscriptions").delete().eq("endpoint", endpoint)),

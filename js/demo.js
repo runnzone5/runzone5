@@ -69,7 +69,7 @@ export async function create() {
     setRole: async (i, title, perms) => { Object.assign(people.find((p) => p.id === i), { title: title || null, perms }); },
     groups: async () => [...new Set(people.map((p) => p.group_name).filter(Boolean))].sort(),
     delMember: async (i) => { if (i === me.id) throw new Error("Admin hesabı silinemez"); people.splice(people.findIndex((p) => p.id === i), 1); db.events.forEach((e) => { e.who = e.who.filter((x) => x !== i); }); },
-    weekKm: async (from) => copy(db.runs.filter((r) => r.day >= from)),
+    kmTotals: async (w, m) => people.map((p) => { const t = (f) => db.runs.filter((r) => r.user_id === p.id && f(r.day)).reduce((a, r) => a + r.km, 0); return { user_id: p.id, week: t((d) => d >= w && d < addDays(w, 7)), month: t((d) => d.slice(0, 7) === m.slice(0, 7)) }; }),
     savePush: async () => {}, delPush: async () => {},
   };
 }

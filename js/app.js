@@ -8,7 +8,7 @@ let api, actions = {}, token = 0;
 
 const isAdmin = () => S.me?.role === "admin" && !S.asMember;
 const can = (p) => isAdmin() || (!S.asMember && !!S.me?.perms?.includes(p));
-const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Antrenman programını hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef km verme, koşu ve süreleri düzeltme"] };
+const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Antrenman programını hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef ve km takibi, koşu ve süreleri düzeltme"] };
 const PRESETS = { "Yönetici": Object.keys(PERMS), "Antrenör": ["program", "hedefler"], "Etkinlik sorumlusu": ["etkinlikler", "duyurular"], "Kaptan": [] };
 const vasif = (x) => x.role === "admin" ? "Admin" : x.title || "Üye";
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -65,12 +65,12 @@ function boardView(d, own) {
   const goal = (p) => +(d.goals.find((g) => g.period === p)?.km || 0), gw = goal("week"), gm = goal("month");
   const weeks = [5, 4, 3, 2, 1, 0].map((i) => { const m = addDays(mon, -7 * i); return [m, sum(d.runs, m, addDays(m, 6))]; });
   const max = Math.max(gw, ...weeks.map((w) => w[1]), 1);
-  const rest = (km, g) => !g ? "Hedef henüz atanmadı" : km >= g ? "Hedef tamamlandı" : `Hedefe ${num(g - km)} km kaldı`;
+  const rest = (km, g) => !g ? own ? "Hedefini belirle, ilerlemen burada görünsün" : "Hedef belirlemedi" : km >= g ? "Hedef tamamlandı" : `Hedefe ${num(g - km)} km kaldı`;
   return html`<section class="hero"><div class="in">
       <p>Bu hafta</p><h1>${num(wk)}<small>${gw ? html` / ${num(gw)} km` : " km"}</small></h1>${zones(wk, gw)}
       <p>${rest(wk, gw)}</p>
-      <div class="month"><span>Bu ay <b>${num(mo)}${gm ? html` / ${num(gm)}` : ""} km</b></span><span>${rest(mo, gm)}</span></div>
-      ${(own || can("hedefler")) && html`<button class="btn" ${act("run")}>Koşu ekle</button>`}
+      <div class="month"><span>Bu ay <b>${num(mo)}${gm ? html` / ${num(gm)}` : ""} km</b></span>${gm || !own ? html`<span>${rest(mo, gm)}</span>` : ""}</div>
+      ${(own || can("hedefler")) && html`<button class="btn" ${act("run")}>Koşu ekle</button>`}${own && html`<button class="btn ghost" ${act("goal")}>${gw || gm ? "Hedefimi değiştir" : "Hedefimi belirle"}</button>`}
     </div></section>
     <section class="in"><h2>En iyi süreler</h2><div class="bests">${Object.entries(DIST).map(([k, [name, km]]) => {
       const b = d.bests.find((x) => x.distance === k);
@@ -80,6 +80,17 @@ function boardView(d, own) {
     <section class="in"><h2>Son koşular</h2>${d.runs.length ? html`<ul class="rows">${d.runs.slice(0, 12).map((r) => html`<li><button ${act("run", r.id)}><strong>${num(r.km)} km</strong><span>${dayText(r.day, { day: "numeric", month: "long", weekday: "long" })}${r.note && ` · ${r.note}`}</span></button></li>`)}</ul>` : empty(own ? "İlk koşunu ekle, haftalık toplamın burada büyüsün." : "Kayıtlı koşu yok.")}</section>`;
 }
 function boardActions(d, uid) {
+  if (uid === S.me.id) actions.goal = () => {
+    const g = (p) => { const y = d.goals.find((z) => z.period === p); return y ? num(+y.km) : ""; };
+    openSheet("Hedefim", html`<div class="two">${field("Haftalık km", "week", g("week"), html`inputmode="decimal" placeholder="40"`)}${field("Aylık km", "month", g("month"), html`inputmode="decimal" placeholder="160"`)}</div><p class="hint">Sen değiştirene kadar her hafta ve her ay geçerli kalır. Boş bıraktığın hedef kaldırılır.</p>`, {
+      submit: async (v) => {
+        const vals = ["week", "month"].map((p) => [p, v[p].trim() ? need(parseKm(v[p]), "Km değerini sayı olarak yaz") : null]);
+        if (vals.some(([, k]) => k > 3000)) throw new Error("Hedef en fazla 3000 km olabilir");
+        for (const [p, k] of vals) await api.setGoal([uid], p, k);
+        await done("Hedefin kaydedildi");
+      },
+    });
+  };
   actions.run = (id) => {
     const r = d.runs.find((x) => x.id == id);
     openSheet(r ? "Koşuyu düzenle" : "Koşu ekle", html`${field("Mesafe (km)", "km", r ? num(r.km) : "", html`inputmode="decimal" placeholder="8,5" autofocus`)}${field("Gün", "day", r?.day || isoDay(), html`type="date" max="${isoDay()}"`)}${field("Not (isteğe bağlı)", "note", r?.note, html`maxlength="200"`)}`, {
@@ -169,9 +180,9 @@ const views = {
   },
   // Yönetim -------------------------------------------------------------------
   async yonetim() {
-    const mon = monday(), [m, ev, an, km, sh] = await Promise.all([api.members(), api.events(), api.announcements(), api.weekKm(mon), isAdmin() ? api.exportStatus() : null]);
+    const mon = monday(), [m, ev, an, km, sh] = await Promise.all([api.members(), api.events(), api.announcements(), api.kmTotals(mon, mon), isAdmin() ? api.exportStatus() : null]);
     const active = m.filter((x) => x.status === "active"), pend = m.filter((x) => x.status === "pending"), tot = {};
-    km.forEach((r) => { tot[r.user_id] = (tot[r.user_id] || 0) + +r.km; });
+    km.forEach((r) => { tot[r.user_id] = +r.week; });
     memberActions(m);
     actions.sheetNow = async () => { await api.requestExport(); toast("İstek alındı, tablo en geç 5 dakika içinde güncellenir"); await render(); };
     actions.sheetKey = () => ask("Bağlantı anahtarı", "Yeni anahtar oluşturulunca önceki anahtar çalışmaz, tabloyu yeniden bağlaman gerekir.", "Anahtar oluştur", async () => { const k = await api.newExportKey(); openSheet("Bağlantı anahtarı", html`<p>Bu anahtarla tüm üye kayıtları okunabilir. Yalnızca kendi tablona yapıştır, kimseyle paylaşma.</p><p class="code">${k}</p><button type="button" class="btn" ${act("copy", k)}>Kopyala</button>`); });
@@ -187,8 +198,8 @@ const views = {
     const m = await api.members(); memberActions(m);
     if (S.member) {
       const x = m.find((y) => y.id === S.member);
-      if (x) { const d = await api.board(x.id, boardFrom()); if (can("hedefler")) boardActions(d, x.id); goalActions(m); roleActions(m);
-        return html`<section class="in">${adminNav("yonetim-uyeler")}<button class="link" ${act("back")}>‹ Tüm üyeler</button><h1>${x.full_name}</h1><p class="meta">${x.email}${x.phone && html` · <a href="tel:${x.phone}">${fmtPhone(x.phone)}</a>`} · ${vasif(x)} · ${STATUS[x.status]}${x.group_name ? ` · ${x.group_name} grubu` : ""}</p><div class="btns">${manage(x) && html`<button class="btn" ${act("member", x.id)}>Üyeyi düzenle</button>`}${isAdmin() && x.role !== "admin" && x.status === "active" && html`<button class="btn ghost" ${act("role", x.id)}>Vasıf ve izin</button>`}${can("hedefler") && html`<button class="btn ghost" ${act("goal", x.id)}>Hedef ver</button>`}${x.role === "member" && manage(x) && html`<button class="btn ghost" ${act("resetPw", x.id)}>Şifre sıfırla</button>`}</div></section>${boardView(d, false)}`; }
+      if (x) { const d = await api.board(x.id, boardFrom()); if (can("hedefler")) boardActions(d, x.id); roleActions(m);
+        return html`<section class="in">${adminNav("yonetim-uyeler")}<button class="link" ${act("back")}>‹ Tüm üyeler</button><h1>${x.full_name}</h1><p class="meta">${x.email}${x.phone && html` · <a href="tel:${x.phone}">${fmtPhone(x.phone)}</a>`} · ${vasif(x)} · ${STATUS[x.status]}${x.group_name ? ` · ${x.group_name} grubu` : ""}</p><div class="btns">${manage(x) && html`<button class="btn" ${act("member", x.id)}>Üyeyi düzenle</button>`}${isAdmin() && x.role !== "admin" && x.status === "active" && html`<button class="btn ghost" ${act("role", x.id)}>Vasıf ve izin</button>`}${x.role === "member" && manage(x) && html`<button class="btn ghost" ${act("resetPw", x.id)}>Şifre sıfırla</button>`}</div></section>${boardView(d, false)}`; }
       S.member = null;
     }
     return html`<section class="in">${adminNav("yonetim-uyeler")}<h1>Üyeler</h1><label class="search">Üye ara<input id="q" type="search" value="${S.q}" placeholder="İsim, e-posta, telefon veya grup"></label><ul class="rows" id="mlist">${m.map((x) => html`<li data-s="${[x.full_name, x.email, x.group_name, fmtPhone(x.phone)].join(" ").toLocaleLowerCase("tr")}"><button ${act("openMember", x.id)}><strong>${x.full_name}</strong><span>${[vasif(x) !== "Üye" && vasif(x), x.group_name && x.group_name + " grubu", x.email].filter(Boolean).join(" · ")}</span>${x.status !== "active" && html`<em class="tag">${STATUS[x.status]}</em>`}</button></li>`)}</ul><button class="btn ghost" ${act("exportMembers")}>Listeyi Excel'e aktar</button></section>`;
@@ -270,9 +281,13 @@ const views = {
     return html`<section class="in">${adminNav("yonetim-etkinlikler")}<h1>Etkinlikler</h1><div class="btns"><button class="btn" ${act("event")}>Yeni etkinlik</button>${sheetUrl && html`<a class="btn ghost" href="${sheetUrl}" target="_blank" rel="noopener">Google tablosunu aç</a>`}</div>${list.length ? list.map((e) => html`<article class="event"><h2>${e.title}</h2><p class="meta">${when(e.starts_at)}${e.place && ` · ${e.place}`}</p><div class="foot">${e.signup === "form" ? html`<button class="btn ${e.declared_count ? "" : "ghost"}" ${act("regs", e.id)}>Kayıtlar (${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""})${e.declared_count ? ` · ${e.declared_count} ödeme kontrol` : ""}</button><button class="btn ghost" ${act("shareEvent", e.id)}>Kayıt bağlantısını kopyala</button>` : html`<button class="btn ghost" ${act("people", e.id)}>Katılımcılar (${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""})</button>`}<button class="btn ghost" ${act("event", e.id)}>Düzenle</button></div></article>`) : empty("İlk etkinliğini oluştur.")}</section>`;
   },
   async "yonetim-hedefler"() {
-    const m = (await api.members()).filter((x) => x.status === "active"); goalActions(m);
-    const g = (x, p) => { const y = x.goals.find((z) => z.period === p); return y ? num(+y.km) : "–"; };
-    return html`<section class="in">${adminNav("yonetim-hedefler")}<h1>Hedef km</h1><p class="hint">Hedef, sen değiştirene kadar her hafta ve her ay geçerli kalır.</p><button class="btn" ${act("goal")}>Toplu hedef ver</button><table><thead><tr><th>Üye</th><th>Hafta</th><th>Ay</th><th></th></tr></thead><tbody>${m.map((x) => html`<tr><td>${x.full_name}</td><td>${g(x, "week")}</td><td>${g(x, "month")}</td><td><button class="link" ${act("goal", x.id)} aria-label="${x.full_name} hedefini değiştir">Değiştir</button></td></tr>`)}</tbody></table></section>`;
+    const now = isoDay().slice(0, 8) + "01", mon = S.month || now, cur = mon === now, [all, km] = await Promise.all([api.members(), api.kmTotals(monday(), mon)]);
+    const tot = Object.fromEntries(km.map((x) => [x.user_id, x])), g = (x, p) => +(x.goals.find((z) => z.period === p)?.km || 0), k = (x, p) => +(tot[x.id]?.[p] || 0);
+    const m = all.filter((x) => x.status === "active").sort((a, b) => k(b, "month") - k(a, "month")), cell = (x, p) => { const a = k(x, p), b = g(x, p); return html`<td>${num(a)}${b && (p === "week" || cur) ? html`<small> / ${num(b)}${a >= b && " ✓"}</small>` : ""}</td>`; };
+    actions.month = (n) => { const d = new Date(mon + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + +n); S.month = d.toISOString().slice(0, 10); return render(); };
+    return html`<section class="in">${adminNav("yonetim-hedefler")}<h1>Hedef ve km</h1><p class="hint">Hedefini her koşucu kendi panosundan belirler. Km'ler üyelerin girdiği koşulardan toplanır.</p>
+      <div class="week"><button class="icon" ${act("month", -1)} aria-label="Önceki ay">‹</button><div><strong>${dayText(mon, { month: "long", year: "numeric" })}</strong><small>Grup toplamı ${num(m.reduce((a, x) => a + k(x, "month"), 0))} km</small></div><button class="icon" ${act("month", 1)} ${cur && html`disabled`} aria-label="Sonraki ay">›</button></div>
+      <table><thead><tr><th>Üye</th>${cur && html`<th>Bu hafta</th>`}<th>${cur ? "Bu ay" : "Toplam km"}</th></tr></thead><tbody>${m.map((x) => html`<tr><td>${x.full_name}</td>${cur && cell(x, "week")}${cell(x, "month")}</tr>`)}</tbody></table></section>`;
   },
   async "yonetim-tanitim"() {
     const inf = await api.info();
@@ -352,20 +367,6 @@ function memberActions(m) {
   actions.delMember = (id) => ask("Üyeyi sil", `${m.find((x) => x.id === id).full_name} hesabı, koşuları ve süreleriyle silinir. Geri alınamaz.`, "Sil", async () => { await api.delMember(id); S.member = null; await done("Üye silindi"); });
   actions.resetPw = (id) => { const x = m.find((y) => y.id === id); ask("Şifreyi sıfırla", `${x.full_name} için geçici şifre oluşturulacak. Eski şifresi geçersiz olur, açık oturumları kapanır.`, "Geçici şifre oluştur", async () => { const p = await api.resetPassword(id); openSheet("Geçici şifre", html`<p>${x.full_name} kişisine yalnızca kendisinin göreceği şekilde ilet. Girince yeni şifre belirlemesi istenecek. Bu pencere kapanınca şifre bir daha gösterilmez.</p><p class="code">${p}</p><button type="button" class="btn" ${act("copy", p)}>Kopyala</button>`); }); };
   actions.exportMembers = () => download("uyeler.csv", [["Ad Soyad", "E-posta", "Telefon", "Grup", "Durum", "Vasıf", "Haftalık hedef", "Aylık hedef"], ...m.map((x) => [x.full_name, x.email, fmtPhone(x.phone), x.group_name, STATUS[x.status], vasif(x), ...["week", "month"].map((p) => { const g = x.goals.find((y) => y.period === p); return g ? num(+g.km) : ""; })])]);
-}
-function goalActions(m) {
-  actions.goal = (id) => {
-    const x = m.find((y) => y.id === id), g = (p) => { const y = x?.goals.find((z) => z.period === p); return y ? num(+y.km) : ""; }, act_ = m.filter((y) => y.status === "active");
-    openSheet(x ? `${x.full_name} için hedef` : "Toplu hedef ver", html`${!x && select("Kime", "to", [["*", `Tüm aktif üyeler (${act_.length})`], ...groups(act_).map((k) => [k, `${k} grubu (${act_.filter((y) => y.group_name === k).length})`])], "*")}<div class="two">${field("Haftalık km", "week", g("week"), html`inputmode="decimal"`)}${field("Aylık km", "month", g("month"), html`inputmode="decimal"`)}</div><p class="hint">${x ? "Boş bırakılan hedef kaldırılır." : "Boş bırakılan hedefe dokunulmaz."}</p>`, {
-      submit: async (v) => {
-        const ids = x ? [x.id] : act_.filter((y) => v.to === "*" || y.group_name === v.to).map((y) => y.id);
-        const vals = ["week", "month"].map((p) => [p, v[p].trim() ? need(parseKm(v[p]), "Km değerini sayı olarak yaz") : null]);
-        if (!x && vals.every(([, k]) => !k)) throw new Error("En az bir hedef yaz");
-        for (const [p, k] of vals) if (k || x) await api.setGoal(ids, p, k);
-        await done(x ? "Hedef kaydedildi" : `${ids.length} üyeye hedef verildi`);
-      },
-    });
-  };
 }
 // Logoyu telefonda küçültür; veritabanına küçük bir resim olarak gider.
 async function shrink(file) {
