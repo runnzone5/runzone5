@@ -1,4 +1,4 @@
-import { html, isoDay, addDays, monday, dayText, when, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv, money, parsePhone, parseIban, fmtIban, STEPS, payBox } from "./util.js";
+import { html, isoDay, addDays, monday, dayText, when, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv, money, parsePhone, fmtPhone, parseIban, fmtIban, STEPS, payBox, peopleFields, bindPeople, readGuests, party } from "./util.js";
 const CFG = window.APP_CONFIG || {};
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), sheet = $("#sheet");
@@ -40,6 +40,8 @@ const need = (v, m) => { if (v == null || v === "" || Number.isNaN(v)) throw new
 const field = (label, name, value = "", attr = html``, hint) => html`<label>${label}<input name="${name}" value="${value ?? ""}" ${attr}>${hint && html`<small>${hint}</small>`}</label>`;
 const area = (label, name, value = "", max = 2000) => html`<label>${label}<textarea name="${name}" rows="4" maxlength="${max}">${value}</textarea></label>`;
 const select = (label, name, opts, value) => html`<label>${label}<select name="${name}">${opts.map(([v, t]) => html`<option value="${v}" ${v === value ? html`selected` : ""}>${t}</option>`)}</select></label>`;
+const phoneField = (v, hint) => field("Telefon", "phone", fmtPhone(v), html`type="tel" autocomplete="tel" placeholder="05xx xxx xx xx"`, hint);
+const readPhone = (v) => need(parsePhone(v.phone), "Telefonu 05xx xxx xx xx gibi yaz");
 const T = (t) => html`type="${t}"`;
 
 const insta = html`<a class="insta" href="https://www.instagram.com/runnzone5" target="_blank" rel="noopener"><strong>Instagram'da takip et</strong><span>@runnzone5</span></a>`;
@@ -137,20 +139,22 @@ const views = {
     actions.leave = (id) => ask("Katılımını iptal et", "Yerin başkasına açılacak.", "İptal et", async () => { await api.leaveEvent(+id); await done("Katılımın iptal edildi"); });
     actions.signup = (id) => {
       const e = list.find((x) => x.id == id);
-      openSheet(e.title, html`<p class="price">${e.price ? money(e.price) : "Ücretsiz"}</p>${field("Ad soyad", "name", S.me.full_name, html`autocomplete="name" maxlength="80"`)}${field("Telefon", "phone", "", html`type="tel" autocomplete="tel" placeholder="05xx xxx xx xx"`)}${field("E-posta", "email", S.me.email, html`type="email" autocomplete="email" maxlength="200"`)}<label class="check"><input type="checkbox" name="consent"><span>Bilgilerimin bu etkinliğin kaydı ve organizasyonu için kullanılmasını kabul ediyorum.</span></label>`, {
+      openSheet(e.title, html`<p class="price">${e.price ? html`${money(e.price)}<small> kişi başı</small>` : "Ücretsiz"}</p>${field("Ad soyad", "name", S.me.full_name, html`autocomplete="name" maxlength="80"`)}${phoneField(S.me.phone)}${field("E-posta", "email", S.me.email, html`type="email" autocomplete="email" maxlength="200"`)}${peopleFields(e.price, e.capacity ? e.capacity - e.joined_count : null)}<label class="check"><input type="checkbox" name="consent"><span>Bilgilerimin bu etkinliğin kaydı ve organizasyonu için kullanılmasını kabul ediyorum.</span></label>`, {
         label: "Kayıt ol",
-        submit: async (v) => {
+        submit: async (v, f) => {
           if (v.name.trim().length < 3) throw new Error("Ad soyad yaz");
-          const phone = need(parsePhone(v.phone), "Telefonu 05xx xxx xx xx gibi yaz");
+          const phone = readPhone(v);
           if (!/^\S+@\S+\.\S+$/.test(v.email.trim())) throw new Error("E-posta adresini kontrol et");
+          const guests = readGuests(f);
           if (!v.consent) throw new Error("Devam etmek için onay kutusunu işaretle");
-          const token = await api.register(e.public_code, { name: v.name.trim(), phone, email: v.email.trim() }); await render(); await actions.reg(token);
+          const token = await api.register(e.public_code, { name: v.name.trim(), phone, email: v.email.trim(), guests }); if (!S.me.phone) S.me = await api.me().catch(() => null) || S.me; await render(); await actions.reg(token);
         },
       });
+      bindPeople($("form", sheet), e.price);
     };
     actions.reg = async (token) => {
       const x = await api.registration(token); if (!x) return render();
-      openSheet(x.title, html`${STEPS(x)}${payBox(x)}${x.status === "waiting" && html`<button type="button" class="btn" ${act("paid", token)}>Ödemeyi yaptım</button>`}${(x.status === "waiting" || (x.status === "approved" && !x.amount)) && html`<button type="button" class="link" ${act("unreg", token)}>Kaydımı iptal et</button>`}`);
+      openSheet(x.title, html`${STEPS(x)}${party(x)}${payBox(x)}${x.status === "waiting" && html`<button type="button" class="btn" ${act("paid", token)}>Ödemeyi yaptım</button>`}${(x.status === "waiting" || (x.status === "approved" && !x.amount)) && html`<button type="button" class="link" ${act("unreg", token)}>Kaydımı iptal et</button>`}`);
     };
     actions.paid = async (token) => { await api.declarePayment(token); await render(); await actions.reg(token); };
     actions.unreg = (token) => ask("Kaydını iptal et", "Yerin başkasına açılacak.", "İptal et", async () => { await api.cancelRegistration(token); await done("Kaydın iptal edildi"); });
@@ -174,7 +178,7 @@ const views = {
     const g = (x) => +(x.goals.find((y) => y.period === "week")?.km || 0), hit = active.filter((x) => g(x) && (tot[x.id] || 0) >= g(x)).length;
     const sched = an.filter((a) => new Date(a.publish_at) > new Date()), up = ev.filter((e) => new Date(e.starts_at) > new Date());
     return html`<section class="in">${adminNav("yonetim")}<h1>Özet</h1><div class="stats"><div><strong>${active.length}</strong>aktif üye</div><div><strong>${num(Object.values(tot).reduce((a, b) => a + b, 0))}</strong>km bu hafta</div><div><strong>${hit}</strong>üye hedefini tuttu</div></div>
-      <h2>Onay bekleyenler</h2>${pend.length ? html`<ul class="rows">${pend.map((x) => html`<li class="pend"><div><strong>${x.full_name}</strong><span>${x.email}</span></div><button class="btn" ${act("approve", x.id)}>Onayla</button><button class="btn ghost" ${act("delMember", x.id)}>Reddet</button></li>`)}</ul>` : empty("Bekleyen üyelik yok.")}
+      <h2>Onay bekleyenler</h2>${pend.length ? html`<ul class="rows">${pend.map((x) => html`<li class="pend"><div><strong>${x.full_name}</strong><span>${x.email}${x.phone && html`<br>${fmtPhone(x.phone)}`}</span></div><button class="btn" ${act("approve", x.id)}>Onayla</button><button class="btn ghost" ${act("delMember", x.id)}>Reddet</button></li>`)}</ul>` : empty("Bekleyen üyelik yok.")}
       <h2>Bu hafta kim ne kadar koştu</h2><div class="bars wide">${active.map((x) => [x, tot[x.id] || 0]).sort((a, b) => b[1] - a[1]).map(([x, k]) => html`<div><span>${x.full_name}</span><i><b style="width:${Math.min(1, g(x) ? k / g(x) : 0) * 100}%"></b></i><strong>${num(k)}${g(x) ? ` / ${num(g(x))}` : ""} km</strong></div>`)}</div>
       <h2>Yaklaşan</h2><ul class="rows plain">${up.slice(0, 4).map((e) => html`<li><strong>${e.title}</strong><span>${when(e.starts_at)} · ${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""} kişi</span></li>`)}${sched.map((a) => html`<li><strong>${a.title}</strong><span>Planlı duyuru · ${when(a.publish_at)}</span></li>`)}</ul>${!up.length && !sched.length ? empty("Planlı etkinlik veya duyuru yok.") : ""}
       ${isAdmin() && html`<h2>Google Sheet kopyası</h2>${sh.connected ? html`<p class="hint">Üyeler, koşular, süreler ve etkinlik kayıtları her saat başı tablona yazılır.<br>${sh.waiting ? "Güncelleme sırada, en geç 5 dakika içinde yapılır." : `Son güncelleme: ${sh.done_at ? when(sh.done_at) : "henüz yok"}`}</p><button class="btn" ${sh.waiting ? html`disabled` : ""} ${act("sheetNow")}>Tabloyu güncelle</button><p><button class="link" ${act("sheetKey")}>Tabloyu yeniden bağla</button></p>` : html`<p class="hint">Üye ve koşu kayıtlarını Google tablona kopyalar. Bağlamak için anahtar oluşturup tablodaki RunZone5 &gt; Uygulamaya bağla penceresine yapıştır.</p><button class="btn ghost" ${act("sheetKey")}>Bağlantı anahtarı oluştur</button>`}`}</section>`;
@@ -184,10 +188,10 @@ const views = {
     if (S.member) {
       const x = m.find((y) => y.id === S.member);
       if (x) { const d = await api.board(x.id, boardFrom()); if (can("hedefler")) boardActions(d, x.id); goalActions(m); roleActions(m);
-        return html`<section class="in">${adminNav("yonetim-uyeler")}<button class="link" ${act("back")}>‹ Tüm üyeler</button><h1>${x.full_name}</h1><p class="meta">${x.email} · ${vasif(x)} · ${STATUS[x.status]}${x.group_name ? ` · ${x.group_name} grubu` : ""}</p><div class="btns">${manage(x) && html`<button class="btn" ${act("member", x.id)}>Üyeyi düzenle</button>`}${isAdmin() && x.role !== "admin" && x.status === "active" && html`<button class="btn ghost" ${act("role", x.id)}>Vasıf ve izin</button>`}${can("hedefler") && html`<button class="btn ghost" ${act("goal", x.id)}>Hedef ver</button>`}${x.role === "member" && manage(x) && html`<button class="btn ghost" ${act("resetPw", x.id)}>Şifre sıfırla</button>`}</div></section>${boardView(d, false)}`; }
+        return html`<section class="in">${adminNav("yonetim-uyeler")}<button class="link" ${act("back")}>‹ Tüm üyeler</button><h1>${x.full_name}</h1><p class="meta">${x.email}${x.phone && html` · <a href="tel:${x.phone}">${fmtPhone(x.phone)}</a>`} · ${vasif(x)} · ${STATUS[x.status]}${x.group_name ? ` · ${x.group_name} grubu` : ""}</p><div class="btns">${manage(x) && html`<button class="btn" ${act("member", x.id)}>Üyeyi düzenle</button>`}${isAdmin() && x.role !== "admin" && x.status === "active" && html`<button class="btn ghost" ${act("role", x.id)}>Vasıf ve izin</button>`}${can("hedefler") && html`<button class="btn ghost" ${act("goal", x.id)}>Hedef ver</button>`}${x.role === "member" && manage(x) && html`<button class="btn ghost" ${act("resetPw", x.id)}>Şifre sıfırla</button>`}</div></section>${boardView(d, false)}`; }
       S.member = null;
     }
-    return html`<section class="in">${adminNav("yonetim-uyeler")}<h1>Üyeler</h1><label class="search">Üye ara<input id="q" type="search" value="${S.q}" placeholder="İsim, e-posta veya grup"></label><ul class="rows" id="mlist">${m.map((x) => html`<li data-s="${[x.full_name, x.email, x.group_name].join(" ").toLocaleLowerCase("tr")}"><button ${act("openMember", x.id)}><strong>${x.full_name}</strong><span>${[vasif(x) !== "Üye" && vasif(x), x.group_name && x.group_name + " grubu", x.email].filter(Boolean).join(" · ")}</span>${x.status !== "active" && html`<em class="tag">${STATUS[x.status]}</em>`}</button></li>`)}</ul><button class="btn ghost" ${act("exportMembers")}>Listeyi Excel'e aktar</button></section>`;
+    return html`<section class="in">${adminNav("yonetim-uyeler")}<h1>Üyeler</h1><label class="search">Üye ara<input id="q" type="search" value="${S.q}" placeholder="İsim, e-posta, telefon veya grup"></label><ul class="rows" id="mlist">${m.map((x) => html`<li data-s="${[x.full_name, x.email, x.group_name, fmtPhone(x.phone)].join(" ").toLocaleLowerCase("tr")}"><button ${act("openMember", x.id)}><strong>${x.full_name}</strong><span>${[vasif(x) !== "Üye" && vasif(x), x.group_name && x.group_name + " grubu", x.email].filter(Boolean).join(" · ")}</span>${x.status !== "active" && html`<em class="tag">${STATUS[x.status]}</em>`}</button></li>`)}</ul><button class="btn ghost" ${act("exportMembers")}>Listeyi Excel'e aktar</button></section>`;
   },
   async "yonetim-program"() {
     const [list, prev, m] = await Promise.all([api.sessions(S.week, addDays(S.week, 6)), api.sessions(addDays(S.week, -7), addDays(S.week, -1)), api.groups()]);
@@ -251,8 +255,8 @@ const views = {
       actions.okReg = async (i) => { await api.setRegistration(+i, "approved"); toast("Ödeme onaylandı"); await again(); };
       actions.backReg = async (i) => { await api.setRegistration(+i, "waiting"); toast("Ödeme bekleniyor olarak işaretlendi"); await again(); };
       actions.noReg = (i) => ask("Kaydı iptal et", `${rs.find((x) => x.id == i).full_name} listeden çıkar, yeri boşalır.`, "İptal et", async () => { await api.setRegistration(+i, "cancelled"); await again(); });
-      actions.exportRegs = () => download(`${e.title} kayıtlar.csv`, [["Kod", "Ad Soyad", "Telefon", "E-posta", "Ücret", "Durum", "Kayıt zamanı"], ...all.map((x) => [ref(x), x.full_name, x.phone.slice(1), x.email, x.amount ? String(+x.amount).replace(".", ",") : "", STAFF[x.status], toInput(x.created_at).replace("T", " ")])]);
-      openSheet(`${e.title}: ${rs.length} kayıt`, rs.length ? html`<ul class="rows plain regs">${rs.sort((a, b) => order[a.status] - order[b.status] || a.id - b.id).map((x) => html`<li><strong>${x.full_name}</strong> <em class="tag ${x.status}">${STAFF[x.status]}</em><span>${ref(x)} · ${x.phone} · ${x.email}${x.user_id ? "" : " · Misafir"}</span><div class="btns">${x.status !== "approved" ? html`<button type="button" class="btn" ${act("okReg", x.id)}>Ödemeyi onayla</button>` : ""}<a class="btn ghost" href="${wa(x)}" target="_blank" rel="noopener">WhatsApp</a>${x.status === "declared" ? html`<button type="button" class="link" ${act("backReg", x.id)}>Ödeme gelmemiş</button>` : ""}<button type="button" class="link" ${act("noReg", x.id)}>İptal et</button></div></li>`)}</ul>` : empty("Henüz kayıt yok. Bağlantıyı paylaş."), { extra: all.length ? html`<button type="button" class="btn ghost" ${act("exportRegs")}>Excel'e aktar</button>` : "" });
+      actions.exportRegs = () => download(`${e.title} kayıtlar.csv`, [["Kod", "Ad Soyad", "Diğer kişiler", "Kişi sayısı", "Telefon", "E-posta", "Toplam ücret", "Durum", "Kayıt zamanı"], ...all.map((x) => [ref(x), x.full_name, x.guests.join(", "), String(1 + x.guests.length), x.phone.slice(1), x.email, x.amount ? String(+x.amount).replace(".", ",") : "", STAFF[x.status], toInput(x.created_at).replace("T", " ")])]);
+      openSheet(`${e.title}: ${rs.reduce((t, x) => t + 1 + x.guests.length, 0)} kişi, ${rs.length} kayıt`, rs.length ? html`<ul class="rows plain regs">${rs.sort((a, b) => order[a.status] - order[b.status] || a.id - b.id).map((x) => html`<li><strong>${x.full_name}</strong> <em class="tag ${x.status}">${STAFF[x.status]}</em><span>${ref(x)} · ${x.phone} · ${x.email}${x.user_id ? "" : " · Misafir"}${x.amount && html` · <b>${money(+x.amount)}</b>`}</span>${party(x)}<div class="btns">${x.status !== "approved" ? html`<button type="button" class="btn" ${act("okReg", x.id)}>Ödemeyi onayla</button>` : ""}<a class="btn ghost" href="${wa(x)}" target="_blank" rel="noopener">WhatsApp</a>${x.status === "declared" ? html`<button type="button" class="link" ${act("backReg", x.id)}>Ödeme gelmemiş</button>` : ""}<button type="button" class="link" ${act("noReg", x.id)}>İptal et</button></div></li>`)}</ul>` : empty("Henüz kayıt yok. Bağlantıyı paylaş."), { extra: all.length ? html`<button type="button" class="btn ghost" ${act("exportRegs")}>Excel'e aktar</button>` : "" });
     };
     actions.people = async (id) => {
       const e = list.find((x) => x.id == id), p = await api.participants(e.id);
@@ -333,7 +337,7 @@ function memberActions(m) {
   };
   actions.delMember = (id) => ask("Üyeyi sil", `${m.find((x) => x.id === id).full_name} hesabı, koşuları ve süreleriyle silinir. Geri alınamaz.`, "Sil", async () => { await api.delMember(id); S.member = null; await done("Üye silindi"); });
   actions.resetPw = (id) => { const x = m.find((y) => y.id === id); ask("Şifreyi sıfırla", `${x.full_name} için geçici şifre oluşturulacak. Eski şifresi geçersiz olur, açık oturumları kapanır.`, "Geçici şifre oluştur", async () => { const p = await api.resetPassword(id); openSheet("Geçici şifre", html`<p>${x.full_name} kişisine yalnızca kendisinin göreceği şekilde ilet. Girince yeni şifre belirlemesi istenecek. Bu pencere kapanınca şifre bir daha gösterilmez.</p><p class="code">${p}</p><button type="button" class="btn" ${act("copy", p)}>Kopyala</button>`); }); };
-  actions.exportMembers = () => download("uyeler.csv", [["Ad Soyad", "E-posta", "Grup", "Durum", "Vasıf", "Haftalık hedef", "Aylık hedef"], ...m.map((x) => [x.full_name, x.email, x.group_name, STATUS[x.status], vasif(x), ...["week", "month"].map((p) => { const g = x.goals.find((y) => y.period === p); return g ? num(+g.km) : ""; })])]);
+  actions.exportMembers = () => download("uyeler.csv", [["Ad Soyad", "E-posta", "Telefon", "Grup", "Durum", "Vasıf", "Haftalık hedef", "Aylık hedef"], ...m.map((x) => [x.full_name, x.email, fmtPhone(x.phone), x.group_name, STATUS[x.status], vasif(x), ...["week", "month"].map((p) => { const g = x.goals.find((y) => y.period === p); return g ? num(+g.km) : ""; })])]);
 }
 function goalActions(m) {
   actions.goal = (id) => {
@@ -382,6 +386,7 @@ async function unsubscribe() {
 }
 const setUnread = (an) => { const a = an.find((x) => new Date(x.publish_at) <= new Date()); S.unread = !!a && (!store.get("rz5-seen") || new Date(a.publish_at) > new Date(store.get("rz5-seen"))); };
 
+const PHONE_WHY = "Etkinlik kayıtlarında dolu gelir. Yalnızca yetkili yöneticiler görür.";
 const common = {
   async week(n) { S.week = +n ? addDays(S.week, +n) : monday(); await render(); },
   async hideHelp() { store.set("rz5-help", "off"); await render(); },
@@ -395,11 +400,12 @@ const common = {
   async pushOff() { await unsubscribe(); store.set("rz5-push", "off"); sheet.close(); toast("Bildirimler kapatıldı"); },
   async profile() {
     const on = !api.demo && pushable() && Notification.permission === "granted" && store.get("rz5-push") !== "off";
-    openSheet(S.me.full_name, html`<p class="meta">${vasif(S.me)} · ${S.me.email}${S.me.group_name ? ` · ${S.me.group_name} grubu` : ""}</p><button type="button" class="btn ghost" ${act(on ? "pushOff" : "push")}>${on ? "Bildirimleri kapat" : "Bildirimleri aç"}</button>${ios && !standalone() && html`<p class="hint">iPhone'da bildirim için: Paylaş, Ana Ekrana Ekle, sonra uygulamayı oradan aç.</p>`}<button type="button" class="btn ghost" ${act("changePw")}>Şifremi değiştir</button><button type="button" class="btn ghost" ${act("logout")}>Çıkış yap</button>${S.me.role !== "admin" && html`<button type="button" class="link" ${act("delMe")}>Hesabımı sil</button>`}`);
+    openSheet(S.me.full_name, html`<p class="meta">${vasif(S.me)} · ${S.me.email}${S.me.phone && ` · ${fmtPhone(S.me.phone)}`}${S.me.group_name ? ` · ${S.me.group_name} grubu` : ""}</p><button type="button" class="btn ghost" ${act(on ? "pushOff" : "push")}>${on ? "Bildirimleri kapat" : "Bildirimleri aç"}</button>${ios && !standalone() && html`<p class="hint">iPhone'da bildirim için: Paylaş, Ana Ekrana Ekle, sonra uygulamayı oradan aç.</p>`}<button type="button" class="btn ghost" ${act("phone")}>${S.me.phone ? "Telefonumu değiştir" : "Telefonumu ekle"}</button><button type="button" class="btn ghost" ${act("changePw")}>Şifremi değiştir</button><button type="button" class="btn ghost" ${act("logout")}>Çıkış yap</button>${S.me.role !== "admin" && html`<button type="button" class="link" ${act("delMe")}>Hesabımı sil</button>`}`);
   },
   changePw: () => openSheet("Şifremi değiştir", pwField("Yeni şifre", "new-password"), { submit: async (v) => { checkPw(v.password); await api.changePassword(v.password); await done("Şifren değişti"); } }),
+  phone: () => openSheet("Telefonum", phoneField(S.me.phone, PHONE_WHY), { submit: async (v) => { await api.setPhone(readPhone(v)); S.me = await api.me() || S.me; await done("Telefonun kaydedildi"); } }),
   async copy(v) { await navigator.clipboard.writeText(v); toast("Kopyalandı"); },
-  async logout() { if (!api.demo) await unsubscribe().catch(() => {}); await api.signOut(); sheet.close(); S.me = null; S.member = null; S.auth = "giris"; await render(); },
+  async logout() { if (!api.demo) await unsubscribe().catch(() => {}); await api.signOut(); store.set("rz5-ben", ""); sheet.close(); S.me = null; S.member = null; S.auth = "giris"; await render(); },
   delMe: () => ask("Hesabını sil", "Koşuların, sürelerin ve hedeflerin silinir. Geri alınamaz. Kayıt formuyla katıldığın etkinliklerin kaydı düzenleyende kalır.", "Hesabımı sil", async () => { await api.delMember(S.me.id); await common.logout(); }),
   async asMember() { S.asMember = !S.asMember; if (S.asMember && location.hash.startsWith("#yonetim")) location.hash = "pano"; else await render(); },
   async auth(v) { S.auth = v; await render(); },
@@ -413,11 +419,11 @@ function authView() {
   const m = S.auth, em = field("E-posta", "email", S.email, html`type="email" autocomplete="email" required`), pw = pwField;
   const F = {
     giris: ["Giriş yap", html`${em}${pw("Şifre", "current-password")}`, html`<button class="link" type="button" ${act("auth", "kayit")}>Üye değil misin? Kayıt ol</button><button class="link" type="button" ${act("auth", "unuttum")}>Şifremi unuttum</button>`],
-    kayit: ["Kayıt ol", html`${field("Ad soyad", "name", "", html`autocomplete="name" maxlength="80" required`)}${em}${pw("Şifre", "new-password")}`, html`<button class="link" type="button" ${act("auth", "giris")}>Zaten üyeyim</button>`],
+    kayit: ["Kayıt ol", html`${field("Ad soyad", "name", "", html`autocomplete="name" maxlength="80" required`)}${phoneField("", PHONE_WHY)}${em}${pw("Şifre", "new-password")}`, html`<button class="link" type="button" ${act("auth", "giris")}>Zaten üyeyim</button>`],
     unuttum: [null, html`<h2>Şifreni mi unuttun?</h2><p>Grup yöneticine yaz, sana geçici bir şifre versin. Onunla girince kendi yeni şifreni belirlersin.</p>`, html`<button class="btn" type="button" ${act("auth", "giris")}>Girişe dön</button>`],
     yeni: ["Kaydet ve devam et", html`<h2>Yeni şifreni belirle</h2><p>Geçici şifreyle giriş yaptın. Devam etmek için kendi şifreni yaz.</p>${pw("Yeni şifre", "new-password")}`, html`<button class="link" type="button" ${act("logout")}>Çıkış yap</button>`],
   }[m];
-  return html`<main class="auth"><div class="brand"><h1><picture><source srcset="icons/logo-koyu.png" media="(prefers-color-scheme: dark)"><img src="icons/logo.png" alt="RunZone5" width="600" height="248"></picture></h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p>${F[0] && html`<button class="btn">${F[0]}</button>`}${F[2]}</form>${insta}</main>`;
+  return html`<main class="auth"><div class="brand"><h1><picture><source srcset="icons/logo-koyu.png" media="(prefers-color-scheme: dark)"><img src="icons/logo.png" alt="RunZone5" width="600" height="248"></picture></h1><p>Program, etkinlikler ve hedeflerin tek yerde.</p></div><form id="auth">${F[1]}<p class="err" role="alert"></p>${F[0] && html`<button class="btn">${F[0]}</button>`}${F[2]}${!api.demo && ["giris", "kayit"].includes(m) && html`<div class="guest"><p>Üye değil misin, sadece etkinliğe mi katılacaksın?</p><a class="btn ghost" href="kayit.html">Misafir olarak katıl</a></div>`}</form>${insta}</main>`;
 }
 async function submitAuth(f) {
   const v = Object.fromEntries(new FormData(f)), b = $(".btn", f), err = $(".err", f);
@@ -428,7 +434,7 @@ async function submitAuth(f) {
     if (!/^\S+@\S+\.\S+$/.test(v.email)) throw new Error("E-posta adresini yaz");
     checkPw(v.password);
     if (S.auth === "giris") await api.signIn(v.email, v.password);
-    else { if (v.name.trim().length < 2) throw new Error("Ad soyad yaz"); await api.signUp(v.name.trim(), v.email, v.password); }
+    else { if (v.name.trim().length < 2) throw new Error("Ad soyad yaz"); await api.signUp(v.name.trim(), readPhone(v), v.email, v.password); }
     S.auth = "giris"; S.me = await api.me(); await render(); syncPush();
   } catch (x) {
     if (S.auth === "yeni" && x.message.startsWith("Oturumun")) { await common.logout(); return toast("Oturumun kapanmış, geçici şifreyle yeniden gir", true); }
@@ -454,6 +460,7 @@ async function render() {
   if (S.me.status !== "active") {
     actions = {}; app.innerHTML = html`<main class="auth"><div class="brand"><h1>Üyeliğin dondurulmuş</h1><p>Yeniden açmak için yöneticine yaz.</p></div><div class="fields"><button class="btn" ${act("recheck")}>Tekrar kontrol et</button><button class="btn ghost" ${act("logout")}>Çıkış yap</button>${insta}</div></main>`; return;
   }
+  if (!api.demo) store.set("rz5-ben", JSON.stringify({ name: S.me.full_name, phone: fmtPhone(S.me.phone), email: S.me.email })); // kayit.html formu dolu gelsin
   if (S.me.must_change_password) { actions = {}; S.auth = "yeni"; app.innerHTML = authView(); return; }
   let r = location.hash.slice(1); if (!Object.hasOwn(views, r) || (r.startsWith("yonetim") && !sections().length)) r = "pano";
   if (r.startsWith("yonetim") && !sections().some(([k]) => k === r)) r = sections()[0][0];
@@ -496,13 +503,18 @@ setInterval(async () => {
   if (S.me?.status !== "pending" || document.hidden || !api) return;
   try { const m = await api.me(); if (m?.status !== "pending") { S.me = m; await render(); if (m?.status === "active") toast("Üyeliğin onaylandı, hoş geldin!"); } } catch { /* çevrimdışı */ }
 }, 30000);
+// Yeni sürüm gelince, kişi bir şey yazmıyorsa sayfa kendini yeniler.
+function refresh() { if (S.stale && !sheet.open && S.me) { S.stale = false; location.reload(); } }
 function syncPush() { if (!api.demo && ["active", "pending"].includes(S.me?.status) && pushable() && Notification.permission === "granted" && store.get("rz5-push") !== "off") subscribe().catch(console.error); }
 
 (async () => {
   const live = CFG.SUPABASE_URL && CFG.SUPABASE_KEY;
   try {
     if (live && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("sw.js").catch(console.error);
+      const old = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register("sw.js").then((r) => document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update().catch(() => {}); }), console.error);
+      navigator.serviceWorker.addEventListener("controllerchange", () => { if (old) { S.stale = true; refresh(); } });
+      setInterval(refresh, 5000);
       navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim", "pano", "etkinlikler", "yonetim-etkinlikler"].includes(e.data)) { openPage(e.data); } });
     }
     api = await (await import(live ? "./api.js" : "./demo.js")).create();

@@ -2,7 +2,7 @@
 const C = window.APP_CONFIG || {};
 const TR = [
   [/session.*(not found|missing)/i, "Oturumun kapanmış, yeniden giriş yap"],
-  [/invalid login/i, "E-posta veya şifre hatalı"], [/already registered/i, "Bu e-posta zaten kayıtlı"],
+  [/invalid login/i, "E-posta veya şifre hatalı"], [/database error saving/i, "Bu telefon zaten kayıtlı. Hesabın varsa giriş yap"], [/already registered/i, "Bu e-posta zaten kayıtlı"],
   [/password.*(least|weak|short)/i, "Şifre en az 8 karakter olmalı"], [/same.*password|different from the old/i, "Yeni şifre eskisinden farklı olmalı"],
   [/not confirmed/i, "E-posta henüz doğrulanmamış"], [/expired|invalid.*token/i, "Kod hatalı veya süresi dolmuş"],
   [/rate limit|security purposes/i, "Çok sık denendi, biraz sonra tekrar dene"], [/invalid.*email|email.*invalid/i, "E-posta adresi geçersiz"],
@@ -35,10 +35,11 @@ export async function create() {
       }
       return p;
     },
-    async signUp(full_name, email, password) { const d = ok(await sb.auth.signUp({ email, password, options: { data: { full_name } } })); if (!d.session) throw new Error("Kayıt alındı. E-postana gelen bağlantıyla doğrula, sonra giriş yap"); },
+    async signUp(full_name, phone, email, password) { const d = ok(await sb.auth.signUp({ email, password, options: { data: { full_name, phone } } })); if (!d.session) throw new Error("Kayıt alındı. E-postana gelen bağlantıyla doğrula, sonra giriş yap"); },
     async signIn(email, password) { ok(await sb.auth.signInWithPassword({ email, password })); },
     async signOut() { await sb.auth.signOut({ scope: "local" }); },
     async changePassword(password) { ok(await sb.auth.updateUser({ password })); ok(await sb.rpc("password_changed")); },
+    setPhone: async (phone) => ok(await sb.rpc("set_my_phone", { p_phone: phone })),
 
     sessions: async (from, to) => ok(await sb.from("sessions").select("*").gte("day", from).lte("day", to).order("day").order("start_time")),
     saveSession: save("sessions"), delSession: del("sessions"),
@@ -52,11 +53,11 @@ export async function create() {
     saveEvent: save("events"), delEvent: del("events"),
     joinEvent: async (id) => ok(await sb.rpc("join_event", { p_event: id })),
     leaveEvent: async (id, user) => ok(await sb.from("event_participants").delete().eq("event_id", id).eq("user_id", user || await uid())),
-    register: async (code, r) => ok(await sb.rpc("register_event", { p_code: code, p_name: r.name, p_phone: r.phone, p_email: r.email, p_consent: true })),
+    register: async (code, r) => ok(await sb.rpc("register_event", { p_code: code, p_name: r.name, p_phone: r.phone, p_email: r.email, p_consent: true, p_guests: r.guests })),
     registration: async (token) => ok(await sb.rpc("registration_status", { p_token: token })),
     declarePayment: async (token) => ok(await sb.rpc("declare_payment", { p_token: token })),
     cancelRegistration: async (token) => ok(await sb.rpc("cancel_registration", { p_token: token })),
-    registrations: async (id) => ok(await sb.from("registrations").select("id,full_name,phone,email,amount,status,token,created_at,user_id").eq("event_id", id).order("id")),
+    registrations: async (id) => ok(await sb.from("registrations").select("id,full_name,guests,phone,email,amount,status,token,created_at,user_id").eq("event_id", id).order("id")),
     setRegistration: async (id, status) => ok(await sb.rpc("staff_set_registration", { p_id: id, p_status: status })),
     delRegistration: del("registrations"),
     eventSheet: async () => ok(await sb.rpc("staff_event_sheet")),

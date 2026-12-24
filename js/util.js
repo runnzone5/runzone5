@@ -38,12 +38,32 @@ export const parsePhone = (v) => {
   else if (/^90\d{10}$/.test(d)) d = "+" + d;
   return /^\+\d{10,15}$/.test(d) ? d : null;
 };
+export const fmtPhone = (p) => (p || "").replace(/^\+90(\d{3})(\d{3})(\d{2})(\d{2})$/, "0$1 $2 $3 $4");
 export const parseIban = (v) => {
   const s = String(v).replace(/\s/g, "").toUpperCase();
   if (!/^TR\d{24}$/.test(s)) return null;
   let m = 0; for (const c of (s.slice(4) + "2927" + s.slice(2, 4))) m = (m * 10 + +c) % 97; // T=29, R=27
   return m === 1 ? s : null;
 };
+// Kişi sayısı: kaydı yapan + adı soyadı yazılan en çok 2 kişi
+export const peopleFields = (price, left) => {
+  const max = Math.min(3, left ?? 3);
+  return html`<label>Kişi sayısı<select name="count">${[1, 2, 3].filter((n) => n <= max).map((n) => html`<option value="${n}">${n} kişi</option>`)}</select>${max < 3 && html`<small>Kontenjanda ${max} kişilik yer kaldı.</small>`}</label>
+    ${[2, 3].map((n) => html`<label data-guest="${n}" hidden>${n}. kişinin adı soyadı<input name="guest${n}" maxlength="80" autocomplete="off"></label>`)}${price && html`<p class="total" aria-live="polite">Ödenecek tutar <strong>${money(price)}</strong></p>`}`;
+};
+export const bindPeople = (f, price) => {
+  f.elements.count.onchange = () => {
+    const n = +f.elements.count.value;
+    f.querySelectorAll("[data-guest]").forEach((l) => { l.hidden = +l.dataset.guest > n; });
+    if (price) f.querySelector(".total strong").textContent = money(price * n);
+  };
+};
+export const readGuests = (f) => [2, 3].filter((n) => n <= +f.elements.count.value).map((n) => {
+  const s = f.elements["guest" + n].value.trim().replace(/\s+/g, " ");
+  if (!/^\S{2,} \S.*$/.test(s)) throw new Error(`${n}. kişinin adını ve soyadını yaz`);
+  return s;
+});
+export const party = (r) => r.guests?.length ? html`<p><b>${r.guests.length + 1} kişi:</b> ${[r.name || r.full_name, ...r.guests].join(", ")}</p>` : "";
 export const fmtIban = (s) => s.replace(/(.{4})(?=.)/g, "$1 ");
 export const REG = { waiting: "Ödeme bekleniyor", declared: "Ödeme kontrol ediliyor", approved: "Kaydın kesinleşti", cancelled: "Kayıt iptal edildi" };
 export const STEPS = (r) => html`<div class="status ${r.status}"><strong>${REG[r.status]}</strong><span>${{
