@@ -68,6 +68,13 @@ export async function create() {
       ? sb.from("goals").upsert(users.map((user_id) => ({ user_id, period, km })))
       : sb.from("goals").delete().in("user_id", users).eq("period", period))),
 
+    info: async () => {
+      const [a, s] = await Promise.all([sb.from("site_info").select("about").maybeSingle(), sb.from("sponsors").select("*").order("sort").order("id")]);
+      return { about: ok(a)?.about || "", sponsors: ok(s) };
+    },
+    saveAbout: async (about) => ok(await sb.from("site_info").update({ about }).eq("id", true)),
+    saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
+
     members: async () => ok(await sb.from("profiles").select("*,goals(period,km)").order("full_name")),
     updateMember: async (m) => ok(await sb.rpc("admin_update_member", { p_id: m.id, p_name: m.full_name, p_status: m.status, p_group: m.group_name || "" })),
     setRole: async (id, title, perms) => ok(await sb.rpc("admin_set_role", { p_id: id, p_title: title, p_perms: perms })),

@@ -43,6 +43,10 @@ const select = (label, name, opts, value) => html`<label>${label}<select name="$
 const T = (t) => html`type="${t}"`;
 
 const insta = html`<a class="insta" href="https://www.instagram.com/runnzone5" target="_blank" rel="noopener"><strong>Instagram'da takip et</strong><span>@runnzone5</span></a>`;
+const sponsorView = (list) => list.length ? html`<h2>Sponsorlarımız</h2><div class="sponsors">${list.map((s) => {
+  const body = html`${s.logo ? html`<img src="${s.logo}" alt="${s.name}">` : html`<strong>${s.name}</strong>`}${(s.logo || s.detail) && html`<span>${s.logo ? html`<b>${s.name}</b>` : ""}${s.detail}</span>`}`;
+  return s.url ? html`<a href="${s.url}" target="_blank" rel="noopener">${body}</a>` : html`<div>${body}</div>`;
+})}</div>` : "";
 
 // Parçalar ------------------------------------------------------------------
 const act = (name, id = "") => html`data-act="${name}" data-id="${id}"`;
@@ -117,10 +121,10 @@ function helpCard() {
 // Üye ekranları ---------------------------------------------------------------
 const views = {
   async pano() {
-    const [d, ev, an] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements()]);
+    const [d, ev, an, inf] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info()]);
     boardActions(d, S.me.id); setUnread(an);
     const next = ev.find((e) => e.joined && new Date(e.starts_at) > new Date());
-    return html`${helpCard()}${boardView(d, true)}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${insta}</section>`;
+    return html`${helpCard()}${boardView(d, true)}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${sponsorView(inf.sponsors)}${insta}</section>`;
   },
   async program() {
     let list = await api.sessions(S.week, addDays(S.week, 6));
@@ -228,6 +232,27 @@ const views = {
     const g = (x, p) => { const y = x.goals.find((z) => z.period === p); return y ? num(+y.km) : "–"; };
     return html`<section class="in">${adminNav("yonetim-hedefler")}<h1>Hedef km</h1><p class="hint">Hedef, sen değiştirene kadar her hafta ve her ay geçerli kalır.</p><button class="btn" ${act("goal")}>Toplu hedef ver</button><table><thead><tr><th>Üye</th><th>Hafta</th><th>Ay</th><th></th></tr></thead><tbody>${m.map((x) => html`<tr><td>${x.full_name}</td><td>${g(x, "week")}</td><td>${g(x, "month")}</td><td><button class="link" ${act("goal", x.id)} aria-label="${x.full_name} hedefini değiştir">Değiştir</button></td></tr>`)}</tbody></table></section>`;
   },
+  async "yonetim-tanitim"() {
+    const inf = await api.info();
+    actions.about = () => openSheet("Tanıtım yazısı", area("Onay bekleyenlerin göreceği yazı", "about", inf.about, 4000), { submit: async (v) => { await api.saveAbout(v.about.trim()); await done("Yazı kaydedildi"); } });
+    actions.sponsor = (id) => {
+      const s = inf.sponsors.find((x) => x.id == id) || {};
+      openSheet(s.id ? "Sponsoru düzenle" : "Sponsor ekle", html`${field("Sponsor adı", "name", s.name, html`maxlength="80"`)}<label>Logo<input type="file" name="file" accept="image/png,image/jpeg,image/webp"><small>${s.logo ? "Yeni dosya seçmezsen mevcut logo kalır." : "PNG, JPG veya WebP. Seçmezsen adı yazılır."}</small></label>${s.logo && html`<label class="check"><input type="checkbox" name="nologo"><span>Mevcut logoyu kaldır</span></label>`}${field("Web sitesi veya Instagram adresi (isteğe bağlı)", "url", s.url, html`inputmode="url" maxlength="300" placeholder="https://..."`)}${field("Kısa açıklama (isteğe bağlı)", "detail", s.detail, html`maxlength="300" placeholder="Üyelere %10 indirim"`)}${field("Sıra", "sort", s.sort ?? inf.sponsors.length + 1, html`inputmode="numeric"`, "Küçük sayı önce görünür.")}`, {
+        extra: s.id && html`<button type="button" class="btn ghost" ${act("delSponsor", s.id)}>Sil</button>`,
+        submit: async (v) => {
+          const name = need(v.name.trim(), "Sponsor adını yaz"); let url = v.url.trim();
+          if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+          if (url && !/^https?:\/\/[^\s"<>]+\.[^\s"<>]+$/.test(url)) throw new Error("Adresi https://ornek.com gibi yaz");
+          if (!/^\d{1,4}$/.test(v.sort.trim())) throw new Error("Sırayı sayı olarak yaz");
+          const logo = v.file?.size ? await shrink(v.file) : v.nologo ? null : s.logo || null;
+          await api.saveSponsor({ id: s.id, name, url: url || null, detail: v.detail.trim(), sort: +v.sort, logo }); await done("Sponsor kaydedildi");
+        },
+      });
+    };
+    actions.delSponsor = (id) => ask("Sponsoru sil", "Sponsor herkesin ekranından kalkar.", "Sil", async () => { await api.delSponsor(+id); await done("Sponsor silindi"); });
+    return html`<section class="in">${adminNav("yonetim-tanitim")}<h1>Tanıtım</h1><h2>Onay bekleyen ekranı</h2><p class="hint">Kayıt olup onay bekleyenler bu yazıyı, sponsorları ve Instagram bağlantısını görür.</p><p class="body quote">${inf.about || "Yazı yok."}</p><button class="btn ghost" ${act("about")}>Yazıyı düzenle</button>
+      <h2>Sponsorlar</h2><p class="hint">Üyelerin Pano ekranında ve onay bekleyen ekranında görünür.</p><button class="btn" ${act("sponsor")}>Sponsor ekle</button>${inf.sponsors.length ? html`<ul class="rows">${inf.sponsors.map((s) => html`<li><button ${act("sponsor", s.id)}><strong>${s.name}</strong><span>${s.url || "Bağlantı yok"}</span><em class="tag">${s.logo ? "Logolu" : "Logosuz"}</em></button></li>`)}</ul>` : empty("Henüz sponsor yok.")}</section>`;
+  },
   async "yonetim-yetkiler"() {
     const m = (await api.members()).filter((x) => x.status === "active"); roleActions(m);
     const staff = m.filter((x) => x.role === "admin" || x.title || x.perms.length).sort((a, b) => (b.role === "admin") - (a.role === "admin"));
@@ -237,9 +262,9 @@ const views = {
 const manage = (x) => isAdmin() || (can("uyeler") && x.role !== "admin" && !x.perms.length);
 const STATUS = { pending: "Onay bekliyor", active: "Aktif", frozen: "Dondurulmuş" };
 const groups = (m, extra) => [...new Set([...m.map((x) => x.group_name), extra].filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
-const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-yetkiler", "Yetkiler"]];
+const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-tanitim", "Tanıtım"], ["yonetim-yetkiler", "Yetkiler"]];
 const need_ = { yonetim: "uyeler" };
-const sections = () => ADMIN.filter(([k]) => k === "yonetim-yetkiler" ? isAdmin() : k === "yonetim-uyeler" ? can("uyeler") || can("hedefler") : can(need_[k] || k.slice(8)));
+const sections = () => ADMIN.filter(([k]) => ["yonetim-yetkiler", "yonetim-tanitim"].includes(k) ? isAdmin() : k === "yonetim-uyeler" ? can("uyeler") || can("hedefler") : can(need_[k] || k.slice(8)));
 const adminNav = (cur) => html`<nav class="sub" aria-label="Yönetim bölümleri">${sections().map(([k, t]) => html`<a href="#${k}" ${k === cur ? html`aria-current="page"` : ""}>${t}</a>`)}</nav>`;
 
 function roleActions(m) {
@@ -287,6 +312,18 @@ function goalActions(m) {
       },
     });
   };
+}
+// Logoyu telefonda küçültür; veritabanına küçük bir resim olarak gider.
+async function shrink(file) {
+  const img = new Image(), src = URL.createObjectURL(file);
+  try { img.src = src; await img.decode(); } catch { throw new Error("Bu dosya resim olarak açılamadı, PNG veya JPG dene"); } finally { URL.revokeObjectURL(src); }
+  for (const max of [480, 320, 220]) {
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const d = c.toDataURL("image/png"); if (d.length < 190000) return d;
+  }
+  throw new Error("Logo çok büyük, daha sade bir dosya dene");
 }
 async function download(name, rows) {
   if (api.demo) return toast("Dosya aktarma demoda kapalı");
@@ -369,8 +406,17 @@ const ADM = ["yonetim", "Yönetim", "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.
 async function render() {
   const t = ++token;
   if (!S.me) { actions = {}; if (S.auth === "yeni") S.auth = "giris"; app.innerHTML = authView(); return; }
+  if (S.me.status === "pending") {
+    actions = {}; let inf = { about: "", sponsors: [] };
+    try { inf = await api.info(); } catch (x) { console.error(x); }
+    if (t !== token) return;
+    const on = pushable() && Notification.permission === "granted" && store.get("rz5-push") === "on";
+    app.innerHTML = html`<header class="top"><div class="in"><strong>RunZone5</strong><button class="link light" ${act("logout")}>Çıkış yap</button></div></header><main class="wait"><section class="hero"><div class="in"><h1>Onay bekleniyor</h1><p>Merhaba ${S.me.full_name.split(" ")[0]}, kaydın yöneticiye ulaştı.</p>${on ? html`<p><b>Onaylanınca telefonuna bildirim gelecek.</b></p>` : ios && !standalone() ? html`<p>Onaylanınca haber almak için: Paylaş, Ana Ekrana Ekle, sonra uygulamayı oradan aç.</p>` : pushable() && html`<button class="btn" ${act("push")}>Onaylanınca haber ver</button>`}<button class="btn ghost" ${act("recheck")}>Tekrar kontrol et</button></div></section>
+      <section class="in">${inf.about && html`<h2>RunZone5</h2><p class="body">${inf.about}</p>`}${sponsorView(inf.sponsors)}${insta}</section></main>`;
+    return;
+  }
   if (S.me.status !== "active") {
-    actions = {}; app.innerHTML = html`<main class="auth"><div class="brand"><h1>${S.me.status === "pending" ? "Onay bekleniyor" : "Üyeliğin dondurulmuş"}</h1><p>${S.me.status === "pending" ? "Kaydın yöneticiye ulaştı. Onaylanınca program ve etkinlikler açılacak." : "Yeniden açmak için yöneticine yaz."}</p></div><div class="fields"><button class="btn" ${act("recheck")}>Tekrar kontrol et</button><button class="btn ghost" ${act("logout")}>Çıkış yap</button>${insta}</div></main>`; return;
+    actions = {}; app.innerHTML = html`<main class="auth"><div class="brand"><h1>Üyeliğin dondurulmuş</h1><p>Yeniden açmak için yöneticine yaz.</p></div><div class="fields"><button class="btn" ${act("recheck")}>Tekrar kontrol et</button><button class="btn ghost" ${act("logout")}>Çıkış yap</button>${insta}</div></main>`; return;
   }
   if (S.me.must_change_password) { actions = {}; S.auth = "yeni"; app.innerHTML = authView(); return; }
   let r = location.hash.slice(1); if (!Object.hasOwn(views, r) || (r.startsWith("yonetim") && !sections().length)) r = "pano";
@@ -405,14 +451,23 @@ document.addEventListener("visibilitychange", async () => {
   if (!S.me || api.demo || sheet.open || Date.now() - hiddenAt < 3e4) return;
   try { S.me = await api.me(); await render(); } catch { /* çevrimdışı: eldeki ekran kalsın */ }
 });
-function syncPush() { if (!api.demo && S.me?.status === "active" && pushable() && Notification.permission === "granted" && store.get("rz5-push") !== "off") subscribe().catch(console.error); }
+async function openPage(p) {
+  if (S.me && S.me.status !== "active") { try { S.me = await api.me(); } catch (x) { console.error(x); } }
+  if (location.hash === "#" + p) await render(); else location.hash = p;
+}
+// Onay bekleyen ekranı açıkken arada bir kendisi kontrol eder.
+setInterval(async () => {
+  if (S.me?.status !== "pending" || document.hidden || !api) return;
+  try { const m = await api.me(); if (m?.status !== "pending") { S.me = m; await render(); if (m?.status === "active") toast("Üyeliğin onaylandı, hoş geldin!"); } } catch { /* çevrimdışı */ }
+}, 30000);
+function syncPush() { if (!api.demo && ["active", "pending"].includes(S.me?.status) && pushable() && Notification.permission === "granted" && store.get("rz5-push") !== "off") subscribe().catch(console.error); }
 
 (async () => {
   const live = CFG.SUPABASE_URL && CFG.SUPABASE_KEY;
   try {
     if (live && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(console.error);
-      navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim"].includes(e.data)) { if (location.hash === "#" + e.data) render(); else location.hash = e.data; } });
+      navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim", "pano"].includes(e.data)) { openPage(e.data); } });
     }
     api = await (await import(live ? "./api.js" : "./demo.js")).create();
     S.me = await api.me(); await render(); syncPush();
