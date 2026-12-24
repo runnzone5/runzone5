@@ -6,7 +6,7 @@
 const ADRES = 'https://hwnwatijpseefgxpejmn.supabase.co/rest/v1/rpc/';
 const ACIK_ANAHTAR = 'sb_publishable_2HFmelHy_Xuvq1WUuEq7tg_5p_M9mcZ'; // herkese açık değer
 const SEKMELER = {
-  uyeler: ['Üyeler', ['Ad Soyad', 'E-posta', 'Grup', 'Durum', 'Vasıf', 'Haftalık hedef km', 'Aylık hedef km', 'Kayıt tarihi']],
+  uyeler: ['Üyeler', ['Ad Soyad', 'E-posta', 'Telefon', 'Grup', 'Durum', 'Vasıf', 'Haftalık hedef km', 'Aylık hedef km', 'Kayıt tarihi']],
   kosular: ['Koşular', ['Gün', 'Ad Soyad', 'E-posta', 'Km', 'Not']],
   sureler: ['En iyi süreler', ['Ad Soyad', 'E-posta', 'Mesafe', 'Süre', 'Tarih']],
   etkinlikler: ['Etkinlik kayıtları', ['Etkinlik', 'Etkinlik zamanı', 'Ad Soyad', 'E-posta', 'Kayıt zamanı']],
@@ -91,7 +91,7 @@ function ozelYaz_(liste, dosya, etkinlikler) {
 
 function sekmeYaz_(ss, ad, baslik, satirlar) {
   // Kişinin yazdığı metin formül olarak çalışmasın
-  const satir = satirlar.map((s) => s.map((v) => v === null ? '' : typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v));
+  const satir = satirlar.map((s) => baslik.map((_, i) => s[i] === undefined ? null : s[i]).map((v) => v === null ? '' : typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v));
   const sh = ss.getSheetByName(ad) || ss.insertSheet(ad);
   sh.getRange(1, 1, sh.getMaxRows(), baslik.length).clearContent(); // sağdaki sütunlara yazılan notlara dokunmaz
   sh.getRange(1, 1, satir.length + 1, baslik.length).setValues([baslik].concat(satir));
