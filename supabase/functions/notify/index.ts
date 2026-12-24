@@ -1,5 +1,5 @@
-// Zamanı gelmiş ve henüz bildirilmemiş duyuruları gönderir.
-// Yalnızca yönetici (oturumuyla) veya zamanlayıcı (gizli başlıkla) çağırabilir.
+// Duyuruları üyelere, yeni kayıtları yöneticilere, onayı ise onaylanan kişiye bildirir.
+// Yalnızca duyuru izni olan kişi (oturumuyla) veya zamanlayıcı (gizli başlıkla) çağırabilir.
 // Bildirim anahtarları ilk çağrıda burada üretilir ve sunucudan dışarı çıkmaz.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -26,8 +26,8 @@ Deno.serve(async (req) => {
     if (req.headers.get("x-cron-secret") !== cfg.cron_secret) {
       const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer /i, "");
       const user = jwt ? (await db.auth.getUser(jwt)).data.user : null;
-      const p = user && (await db.from("profiles").select("role,status").eq("id", user.id).maybeSingle()).data;
-      if (!p || p.role !== "admin" || p.status !== "active") return reply({ error: "Yetkin yok" }, 403);
+      const p = user && (await db.from("profiles").select("role,status,perms").eq("id", user.id).maybeSingle()).data;
+      if (!p || p.status !== "active" || !(p.role === "admin" || p.perms.includes("duyurular"))) return reply({ error: "Yetkin yok" }, 403);
     }
 
     if (!cfg.vapid_private) {
@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     };
 
     const subs = await db.from("push_subscriptions")
-      .select("endpoint,p256dh,auth,profiles!inner(status)").eq("profiles.status", "active");
+      .select("endpoint,p256dh,auth,user_id,profiles!inner(status,role,perms)").eq("profiles.status", "active");
     if (subs.error) throw subs.error;
 
     // Tek adımda sahiplen: aynı duyuru iki kez gönderilmez.
@@ -51,11 +51,32 @@ Deno.serve(async (req) => {
       .is("notified_at", null).lte("publish_at", now).select("id,title,body");
     if (due.error) throw due.error;
 
+    const fresh = await db.from("profiles").update({ admin_notified_at: now })
+      .is("admin_notified_at", null).eq("status", "pending").select("full_name");
+    if (fresh.error) throw fresh.error;
+
+    const approved = await db.from("profiles").update({ welcome_due: false })
+      .eq("welcome_due", true).eq("status", "active").select("id");
+    if (approved.error) throw approved.error;
+
+    // deno-lint-ignore no-explicit-any
+    const admins = subs.data.filter((s: any) => s.profiles.role === "admin" || s.profiles.perms.includes("uyeler"));
+    const jobs = due.data.map((a) => ({ to: subs.data, msg: { id: a.id, title: a.title, body: a.body.slice(0, 180), page: "duyurular" } }));
+    if (fresh.data.length) {
+      const names = fresh.data.map((p) => p.full_name).join(", ").slice(0, 150);
+      jobs.push({ to: admins, msg: { id: "uye-" + Date.now(), title: "Yeni üyelik başvurusu", body: `${names} onayını bekliyor`, page: "yonetim" } });
+    }
+
+    if (approved.data.length) {
+      const ids = new Set(approved.data.map((p) => p.id));
+      jobs.push({ to: subs.data.filter((s) => ids.has(s.user_id)), msg: { id: "onay", title: "Üyeliğin onaylandı", body: "Hoş geldin! Program, etkinlikler ve panon açıldı.", page: "pano" } });
+    }
+
     let sent = 0, failed = 0;
-    for (const a of due.data) {
-      const payload = JSON.stringify({ id: a.id, title: a.title, body: a.body.slice(0, 180) });
-      for (let i = 0; i < subs.data.length; i += 50) {
-        await Promise.all(subs.data.slice(i, i + 50).map(async (s) => {
+    for (const { to, msg } of jobs) {
+      const payload = JSON.stringify(msg);
+      for (let i = 0; i < to.length; i += 50) {
+        await Promise.all(to.slice(i, i + 50).map(async (s) => {
           try {
             const r = webpush.generateRequestDetails(
               { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload,
