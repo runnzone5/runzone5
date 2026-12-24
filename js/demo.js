@@ -11,7 +11,7 @@ export async function create() {
     S(addDays(m, 3), "19:30", "Rahat koşu 8 km", "Konuşabileceğin tempoda.", "Sahil parkuru"),
     S(addDays(m, 6), "08:00", "Uzun koşu 16 km", "Su ve jel almayı unutma. 10 km sonrası serbest dönüş var.", "Orman girişi")];
   const db = {
-    sessions: [...week(addDays(mon, -7)), ...week(mon)],
+    sessions: [...week(addDays(mon, -7)), ...week(mon), ...week(addDays(mon, 7))],
     announcements: [
       { id: id(), title: "Pazar uzun koşusu 08:00'de", body: "Buluşma orman girişinde. Hava soğuk, eldiven ve ince bir üst katman getirin.", publish_at: new Date(Date.now() - 3 * 36e5).toISOString(), notified_at: today },
       { id: id(), title: "Yeni sezon tişörtleri", body: "Beden bilgini hafta sonuna kadar ilet.", publish_at: new Date(Date.now() - 50 * 36e5).toISOString(), notified_at: today },
@@ -44,7 +44,7 @@ export async function create() {
     signUp: async () => { signed = true; }, signIn: async () => { signed = true; }, signOut: async () => { signed = false; },
     changePassword: async () => {}, setPhone: async (p) => { me.phone = p; }, resetPassword: async () => "ornek23456", newExportKey: async () => "demo-anahtari", requestExport: async () => { waiting = true; }, exportStatus: async () => ({ connected: true, waiting, done_at: new Date(Date.now() - 15 * 6e4).toISOString() }),
     sessions: async (a, b) => copy(db.sessions.filter((s) => s.day >= a && s.day <= b).sort((x, y) => (x.day + x.start_time < y.day + y.start_time ? -1 : 1))),
-    saveSession: save("sessions"), delSession: del("sessions"), addSessions: async (r) => { r.forEach((x) => db.sessions.push({ id: id(), ...x })); },
+    saveSession: save("sessions"), delSession: del("sessions"),
     announcements: async () => copy(db.announcements.sort(by("publish_at")).reverse()),
     saveAnnouncement: save("announcements"), delAnnouncement: del("announcements"),
     notify: async () => { db.announcements.forEach((a) => { if (new Date(a.publish_at) <= new Date()) a.notified_at ||= today; }); return { announcements: 1, sent: 3, failed: 0 }; },

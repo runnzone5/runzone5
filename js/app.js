@@ -3,12 +3,12 @@ const CFG = window.APP_CONFIG || {};
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), sheet = $("#sheet");
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* gizli mod */ } } };
-const S = { me: null, week: monday(), member: null, asMember: false, auth: location.hash === "#uye-ol" ? "kayit" : "giris", unread: false, install: null, q: "" };
+const S = { me: null, member: null, asMember: false, auth: location.hash === "#uye-ol" ? "kayit" : "giris", unread: false, install: null, q: "" };
 let api, actions = {}, token = 0;
 
 const isAdmin = () => S.me?.role === "admin" && !S.asMember;
 const can = (p) => isAdmin() || (!S.asMember && !!S.me?.perms?.includes(p));
-const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Haftalık programı hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef km verme, koşu ve süreleri düzeltme"] };
+const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Antrenman programını hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef km verme, koşu ve süreleri düzeltme"] };
 const PRESETS = { "Yönetici": Object.keys(PERMS), "Antrenör": ["program", "hedefler"], "Etkinlik sorumlusu": ["etkinlikler", "duyurular"], "Kaptan": [] };
 const vasif = (x) => x.role === "admin" ? "Admin" : x.title || "Üye";
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -101,14 +101,12 @@ function boardActions(d, uid) {
   };
   actions.delBest = async (k) => { await api.delBest(uid, k); await done("Süre silindi"); };
 }
-function weekNav(label) {
-  const now = S.week === monday();
-  return html`<div class="week"><button class="icon" ${act("week", -7)} aria-label="Önceki hafta">‹</button><div><strong>${dayText(S.week)} – ${dayText(addDays(S.week, 6))}</strong><small>${now ? "Bu hafta" : html`<button class="link" ${act("week", 0)}>Bu haftaya dön</button>`}</small></div><button class="icon" ${act("week", 7)} aria-label="Sonraki hafta">›</button></div>`;
-}
-const sessionList = (list, edit) => html`<div class="days">${[0, 1, 2, 3, 4, 5, 6].map((i) => {
-  const d = addDays(S.week, i), items = list.filter((s) => s.day === d);
-  return html`<div class="day ${d === isoDay() ? "today" : ""}"><div class="date"><strong>${dayText(d, { day: "numeric" })}</strong><span>${dayText(d, { weekday: "short" })}</span></div><div>${items.length ? items.map((s) => html`<article><h3>${s.title}</h3><p class="meta">${[s.start_time?.slice(0, 5), s.place, s.group_name && s.group_name + " grubu"].filter(Boolean).join(" · ")}</p>${s.detail && html`<p>${s.detail}</p>`}${edit && html`<button class="link" ${act("session", s.id)}>Düzenle</button>`}</article>`) : html`<p class="rest">Dinlenme</p>`}${edit && html`<button class="link" ${act("newSession", d)}>+ Antrenman ekle</button>`}</div></div>`;
-})}</div>`;
+// Program: tarih + ad. Sabit günler Salı, Perşembe, Pazar; yönetimde boş olanlar da listelenir.
+const FIXED = { 2: "Salı Koşusu", 4: "Perşembe İntervali", 0: "Pazar Uzunu" };
+const dow = (d) => new Date(d + "T00:00:00Z").getUTCDay();
+const dateHead = (d) => html`<p class="when"><strong>${d.split("-").reverse().join(".")}</strong> ${dayText(d, { weekday: "long" })}${d === isoDay() && html`<em class="tag declared">Bugün</em>`}</p>`;
+const sessionItem = (s, edit) => html`<li>${dateHead(s.day)}<h2>${s.title}</h2>${(s.start_time || s.place || s.group_name) && html`<p class="meta">${[s.start_time?.slice(0, 5), s.place, s.group_name && s.group_name + " grubu"].filter(Boolean).join(" · ")}</p>`}${s.detail && html`<p class="body">${s.detail}</p>`}${edit && html`<button class="link" ${act("session", s.id)}>Düzenle</button>`}</li>`;
+const pastSessions = (list, edit) => list.length ? html`<details class="past"><summary>Geçmiş programlar</summary><ul class="prog">${[...list].reverse().map((s) => sessionItem(s, edit))}</ul></details>` : "";
 
 function helpCard() {
   if (api.demo || store.get("rz5-help") === "off") return "";
@@ -130,9 +128,10 @@ const views = {
     return html`${helpCard()}${boardView(d, true)}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<h2>Yarış indirimleri</h2><ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Kayıt sayfası</a>`}</div><button class="code" ${act("copy", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>` : ""}${sponsorView(inf.sponsors)}${insta}</section>`;
   },
   async program() {
-    let list = await api.sessions(S.week, addDays(S.week, 6));
+    const today = isoDay(); let list = await api.sessions(addDays(today, -30), addDays(today, 120));
     if (!can("program") || S.me.role === "admin") list = list.filter((s) => !s.group_name || s.group_name === S.me.group_name);
-    return html`<section class="in"><h1>Haftalık program</h1>${weekNav()}${sessionList(list)}</section>`;
+    const next = list.filter((s) => s.day >= today);
+    return html`<section class="in"><h1>Program</h1>${next.length ? html`<ul class="prog">${next.map((s) => sessionItem(s))}</ul>` : empty("Yeni program girilince burada görünecek.")}${pastSessions(list.filter((s) => s.day < today))}</section>`;
   },
   async etkinlikler() {
     const list = await api.events(), now = new Date(), up = list.filter((e) => new Date(e.starts_at) > now), past = list.filter((e) => new Date(e.starts_at) <= now).reverse();
@@ -195,19 +194,22 @@ const views = {
     return html`<section class="in">${adminNav("yonetim-uyeler")}<h1>Üyeler</h1><label class="search">Üye ara<input id="q" type="search" value="${S.q}" placeholder="İsim, e-posta, telefon veya grup"></label><ul class="rows" id="mlist">${m.map((x) => html`<li data-s="${[x.full_name, x.email, x.group_name, fmtPhone(x.phone)].join(" ").toLocaleLowerCase("tr")}"><button ${act("openMember", x.id)}><strong>${x.full_name}</strong><span>${[vasif(x) !== "Üye" && vasif(x), x.group_name && x.group_name + " grubu", x.email].filter(Boolean).join(" · ")}</span>${x.status !== "active" && html`<em class="tag">${STATUS[x.status]}</em>`}</button></li>`)}</ul><button class="btn ghost" ${act("exportMembers")}>Listeyi Excel'e aktar</button></section>`;
   },
   async "yonetim-program"() {
-    const [list, prev, m] = await Promise.all([api.sessions(S.week, addDays(S.week, 6)), api.sessions(addDays(S.week, -7), addDays(S.week, -1)), api.groups()]);
-    const edit = (s) => openSheet(s.id ? "Antrenmanı düzenle" : "Antrenman ekle", html`${field("Başlık", "title", s.title, html`maxlength="120" placeholder="Uzun koşu 16 km" autofocus`)}<div class="two">${field("Gün", "day", s.day, T("date"))}${field("Saat", "start_time", s.start_time?.slice(0, 5), T("time"))}</div>${field("Buluşma yeri", "place", s.place, html`maxlength="200"`)}${select("Kimler görsün", "group_name", [["", "Herkes"], ...[...new Set([...m, s.group_name].filter(Boolean))].map((g) => [g, g + " grubu"])], s.group_name || "")}${area("Açıklama", "detail", s.detail)}`, {
+    const today = isoDay(), [list, m] = await Promise.all([api.sessions(addDays(today, -60), addDays(today, 120)), api.groups()]);
+    const edit = (s) => openSheet(s.id ? "Programı düzenle" : "Program gir", html`${field("Program adı", "title", s.title, html`maxlength="120" placeholder="Hedra Pack Perşembe İntervali" autofocus`)}<div class="two">${field("Gün", "day", s.day, T("date"))}${field("Saat", "start_time", s.start_time?.slice(0, 5), T("time"))}</div>${field("Buluşma yeri", "place", s.place, html`maxlength="200"`)}${select("Kimler görsün", "group_name", [["", "Herkes"], ...[...new Set([...m, s.group_name].filter(Boolean))].map((g) => [g, g + " grubu"])], s.group_name || "")}${area("Açıklama", "detail", s.detail)}`, {
       extra: s.id && html`<button type="button" class="btn ghost" ${act("delSession", s.id)}>Sil</button>`,
-      submit: async (v) => { await api.saveSession({ id: s.id, title: need(v.title.trim(), "Başlık yaz"), day: need(v.day, "Günü seç"), start_time: v.start_time || null, place: v.place.trim(), detail: v.detail.trim(), group_name: v.group_name || null }); await done("Program kaydedildi"); },
+      submit: async (v) => { await api.saveSession({ id: s.id, title: need(v.title.trim(), "Program adını yaz"), day: need(v.day, "Günü seç"), start_time: v.start_time || null, place: v.place.trim(), detail: v.detail.trim(), group_name: v.group_name || null }); await done("Program kaydedildi"); },
     });
     actions.session = (id) => edit(list.find((s) => s.id == id));
-    actions.newSession = (day) => edit({ day, start_time: "19:30" });
-    actions.delSession = async (id) => { await api.delSession(+id); await done("Antrenman silindi"); };
-    actions.copyWeek = () => {
-      if (!prev.length) return toast("Önceki haftada antrenman yok", true);
-      ask("Önceki haftayı kopyala", `${prev.length} antrenman bu haftaya eklenecek.${list.length ? ` Bu haftadaki ${list.length} antrenman da kalacak.` : ""}`, "Kopyala", async () => { await api.addSessions(prev.map(({ id, ...s }) => ({ ...s, day: addDays(s.day, 7) }))); await done("Hafta kopyalandı"); });
+    actions.newSession = (day) => {
+      const last = day && list.filter((s) => dow(s.day) === dow(day)).pop();
+      edit({ day, title: day && FIXED[dow(day)], start_time: last?.start_time, place: last?.place });
     };
-    return html`<section class="in">${adminNav("yonetim-program")}<h1>Program</h1>${weekNav()}<button class="btn ghost" ${act("copyWeek")}>Önceki haftayı kopyala</button>${sessionList(list, true)}</section>`;
+    actions.delSession = (id) => ask("Programı sil", "Program üyelerin ekranından kalkar.", "Sil", async () => { await api.delSession(+id); await done("Program silindi"); });
+    const next = list.filter((s) => s.day >= today), days = new Set(next.map((s) => s.day));
+    const open = [...Array(28).keys()].map((i) => addDays(today, i)).filter((d) => dow(d) in FIXED && !days.has(d)).map((day) => ({ day, open: true }));
+    const all = [...next, ...open].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
+    return html`<section class="in">${adminNav("yonetim-program")}<h1>Program</h1><p class="hint">Salı, perşembe ve pazar günleri hazır gelir. Boş günleri üyeler görmez.</p><button class="btn" ${act("newSession")}>Başka bir güne program ekle</button>
+      <ul class="prog">${all.map((s) => s.open ? html`<li class="blank"><div>${dateHead(s.day)}<p class="meta">Henüz girilmedi</p></div><button class="btn ghost" ${act("newSession", s.day)}>Programı gir</button></li>` : sessionItem(s, true))}</ul>${pastSessions(list.filter((s) => s.day < today), true)}</section>`;
   },
   async "yonetim-duyurular"() {
     const list = await api.announcements(), future = (a) => new Date(a.publish_at) > new Date();
@@ -400,7 +402,6 @@ const setUnread = (an) => { const a = an.find((x) => new Date(x.publish_at) <= n
 
 const PHONE_WHY = "Etkinlik kayıtlarında dolu gelir. Yalnızca yetkili yöneticiler görür.";
 const common = {
-  async week(n) { S.week = +n ? addDays(S.week, +n) : monday(); await render(); },
   async hideHelp() { store.set("rz5-help", "off"); await render(); },
   async install() { const p = S.install; S.install = null; await p.prompt(); await render(); },
   async push() {
