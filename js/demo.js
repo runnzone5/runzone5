@@ -13,8 +13,8 @@ export async function create() {
   const db = {
     sessions: [...week(addDays(mon, -7)), ...week(mon), ...week(addDays(mon, 7))],
     races: [
-      { id: id(), name: "Örnek Yarı Maraton", day: addDays(today, 45), place: "Örnek Şehir", program: "1. hafta: 3 koşu, toplam 25 km\n2. hafta: 3 koşu, toplam 30 km\n3. hafta: 4 koşu, uzun koşu 14 km", wa_url: "https://chat.whatsapp.com/ornek", url: "https://example.com" },
-      { id: id(), name: "Örnek Trail 30K", day: addDays(today, 90), place: "Orman", program: "", wa_url: null, url: null },
+      { id: id(), name: "Örnek Yarı Maraton", code: "ORNEK5", code_note: "", url_note: "", shuttle: "Planlanacak", extras: "Konaklama: Otel planlanacak\nGezi: Organize edilecek", day: addDays(today, 45), place: "Örnek Şehir", program: "1. hafta: 3 koşu, toplam 25 km\n2. hafta: 3 koşu, toplam 30 km\n3. hafta: 4 koşu, uzun koşu 14 km", wa_url: "https://chat.whatsapp.com/ornek", url: "https://example.com" },
+      { id: id(), name: "Örnek Trail 30K", code: null, code_note: "Bekleniyor", url_note: "Kayıt açılınca eklenecek", shuttle: "Planlanmayacak", extras: "", day: addDays(today, 90), place: "Orman", program: "", wa_url: null, url: null },
       { id: id(), name: "Geçen Yılın 10K'sı", day: addDays(today, -20), place: "Sahil", program: "Bitti.", wa_url: null, url: null }],
     announcements: [
       { id: id(), title: "Pazar uzun koşusu 08:00'de", body: "Buluşma orman girişinde. Hava soğuk, eldiven ve ince bir üst katman getirin.", publish_at: new Date(Date.now() - 3 * 36e5).toISOString(), notified_at: today },
@@ -22,6 +22,7 @@ export async function create() {
       { id: id(), title: "Yılbaşı koşusu programı", body: "Detaylar bu duyuruda.", publish_at: fromInput(addDays(today, 3) + "T09:00"), notified_at: null }],
     events: [
       { id: id(), title: "Doğa Yürüyüşü", detail: "Yaklaşık 12 km, orta seviye. Kaymaz ayakkabı gerekli.", place: "Göl kenarı otoparkı", starts_at: fromInput(addDays(today, 11) + "T09:00"), capacity: 40, who: ["u1", "u2"] },
+      { id: id(), title: "Örnek Rafting", detail: "Parkur: Detaylar paylaşılacak\nServis: Planlanacak", place: "", starts_at: fromInput(addDays(today, 100) + "T00:00"), capacity: null, price: null, signup: "soon", wa_url: "https://chat.whatsapp.com/rafting", who: [] },
       { id: id(), title: "Göl yürüyüşü", detail: "Buluşma: 06:45\nHareket: 07:00\nAyrıntılar: example.com/yuruyus.", place: "Göl", starts_at: fromInput(addDays(today, 25) + "T07:00"), capacity: null, price: 1000, signup: "link", signup_url: "https://example.com/yuruyus", who: [] },
       { id: id(), title: "10K deneme koşusu", detail: "Süre tutulacak, sonuçlar panona işlenebilir.", place: "Sahil parkuru", starts_at: fromInput(addDays(today, 18) + "T08:30"), capacity: 3, who: ["u1", "u2", "u3"] }],
     runs: [], goals: [], bests: [], about: "Grubumuza hoş geldin! Bu yazıyı Yönetim > Tanıtım bölümünden değiştirebilirsin.",

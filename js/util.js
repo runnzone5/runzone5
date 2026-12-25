@@ -1,5 +1,5 @@
 // Sürüm değişince sw.js içindeki CACHE ve SURUMLER.md de güncellenir.
-export const VERSION = "1.10.0";
+export const VERSION = "1.11.0";
 // Güvenli HTML: ${} içindeki her değer kaçışlanır; iç içe html`` ve diziler olduğu gibi kalır.
 class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
 const esc = (v) => v instanceof Safe ? v.s : Array.isArray(v) ? v.map(esc).join("")
@@ -13,6 +13,8 @@ export const addDays = (day, n) => { const d = new Date(day + "T00:00:00Z"); d.s
 export const monday = (day = isoDay()) => addDays(day, -((new Date(day + "T00:00:00Z").getUTCDay() + 6) % 7));
 export const dayText = (day, o = { day: "numeric", month: "long" }) => new Intl.DateTimeFormat("tr-TR", { timeZone: "UTC", ...o }).format(new Date(day + "T00:00:00Z"));
 export const when = (ts) => new Intl.DateTimeFormat("tr-TR", { timeZone: TZ, day: "numeric", month: "long", weekday: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(ts));
+// Etkinlik saati 00:00 ise henüz belli değildir, yalnızca gün yazılır.
+export const whenE = (ts) => { const s = when(ts); return s.endsWith("00:00") ? s.slice(0, -5).trim() : s; };
 export const toInput = (ts) => ts ? isoDay(new Date(ts)) + "T" + new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" }).format(new Date(ts)) : "";
 export const fromInput = (v) => v ? new Date(v + ":00+03:00").toISOString() : null;
 
