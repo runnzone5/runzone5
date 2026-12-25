@@ -7,9 +7,11 @@ const S = { me: null, member: null, asMember: false, auth: location.hash === "#u
 let api, actions = {}, token = 0;
 
 const isAdmin = () => S.me?.role === "admin" && !S.asMember;
-const can = (p) => isAdmin() || (!S.asMember && !!S.me?.perms?.includes(p));
-const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Antrenman programını hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef ve km takibi, koşu ve süreleri düzeltme"] };
-const PRESETS = { "Pacer": [], "Kaptan": [], "Coach": ["program", "hedefler"], "Sosyal Medya": ["duyurular"] };
+// Strava bölümü yalnızca Coach ve Kaptan vasfına açılabilir.
+const stravaVasfi = (t) => ["coach", "kaptan"].includes((t || "").trim().toLowerCase());
+const can = (p) => isAdmin() || (!S.asMember && !!S.me?.perms?.includes(p) && (p !== "hatirlatma" || stravaVasfi(S.me.title)));
+const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Antrenman programını hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef ve km takibi, koşu ve süreleri düzeltme"], hatirlatma: ["Strava", "Koşu gönderisinin metnini hazırlama. Yalnızca Coach ve Kaptan"] };
+const PRESETS = { "Pacer": [], "Kaptan": ["hatirlatma"], "Coach": ["program", "hedefler", "hatirlatma"], "Sosyal Medya": ["duyurular"] };
 const vasif = (x) => x.role === "admin" ? "Admin" : x.title || "Üye";
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -190,6 +192,13 @@ function boardActions(d, uid) {
   actions.delBest = async (k) => { await api.delBest(uid, k); await done("Süre silindi"); };
 }
 // Program: tarih + ad. Sabit günler Salı, Perşembe, Pazar; yönetimde boş olanlar da listelenir.
+const STRAVA_URL = "https://www.strava.com/clubs/1185468/";
+// from: Strava'daki sıradaki tarih; Program boşsa öncesi atlanır. id: Strava etkinlik numarası.
+const STRAVA = {
+  2: { gun: "Salı", time: "19:45", what: "Salı koşusu", from: "2026-12-29", name: "Uzgör Sigorta Salı Akşam Koşusu", place: "Büyükçekmece Sahil, Festival Kafe arkası", id: "3571507976864421974", extra: ["* 6K, 5:15 pace", "* 6K, 6:30 pace", "* 5K, 7:00 pace", "* Yürü-koş"], auto: "Pazartesi 09.42'deki otomatik paylaşım yapılmış olabilir." },
+  4: { gun: "Perşembe", time: "20:45", what: "Perşembe intervali", from: "2027-01-07", name: "HedraPack A.Ş Perşembe Intervali", place: "Büyükçekmece Atatürk Spor Kompleksi", id: "3571508170409542058", extra: ["İnterval antrenmanı"], auto: "Perşembe için otomatik paylaşım yok." },
+  0: { gun: "Pazar", time: "08:30", what: "Pazar uzunu", from: "2026-12-27", name: "Aykut Gayrimenkul Pazar Uzunu", place: "Büyükçekmece Sahil", id: "3571508336993827920", extra: ["Farklı hız gruplarında koşu"], auto: "Cumartesi 09.42'deki otomatik paylaşım yapılmış olabilir." },
+};
 const FIXED = { 2: "Salı Koşusu", 4: "Perşembe İntervali", 0: "Pazar Uzunu" };
 const dow = (d) => new Date(d + "T00:00:00Z").getUTCDay();
 const dateHead = (d) => html`<p class="when"><strong>${d.split("-").reverse().join(".")}</strong> ${dayText(d, { weekday: "long" })}${d === isoDay() && html`<em class="tag declared">Bugün</em>`}</p>`;
@@ -451,6 +460,32 @@ const views = {
     };
     return html`<section class="in">${adminNav("yonetim-etkinlikler")}<h1>Etkinlikler</h1><div class="btns"><button class="btn" ${act("event")}>Yeni etkinlik</button>${sheetUrl && html`<a class="btn ghost" href="${sheetUrl}" target="_blank" rel="noopener">Google tablosunu aç</a>`}</div>${list.length ? list.map((e) => html`<article class="event"><h2>${e.title}</h2><p class="meta">${whenE(e.starts_at)}${e.place && ` · ${e.place}`}</p><div class="foot">${e.signup === "soon" ? html`<span class="tag">Kayıt yakında</span>` : e.signup !== "simple" ? html`${(e.signup === "form" || e.joined_count > 0) && regBtn(e)}<button class="btn ghost" ${act("shareEvent", e.id)}>Kayıt bağlantısını kopyala</button>` : html`<button class="btn ghost" ${act("people", e.id)}>Katılımcılar (${e.joined_count}${e.capacity ? ` / ${e.capacity}` : ""})</button>`}<button class="btn ghost" ${act("event", e.id)}>Düzenle</button></div></article>`) : empty("İlk etkinliğini oluştur.")}</section>`;
   },
+  // github.com/runnzone5/runzone5-hatirlatma: Strava kulüp gönderisinin metni. Tarih, yer ve gruplar Program'dan gelir.
+  async "yonetim-hatirlatma"() {
+    const today = isoDay(), list = (await api.sessions(today, addDays(today, 21))).filter((s) => !s.group_name), now = Date.now();
+    const at = (day, t) => +new Date(`${day}T${t}:00+03:00`);
+    const run = (w) => {
+      const r = STRAVA[w], s = list.find((x) => dow(x.day) === w && x.start_time && at(x.day, x.start_time.slice(0, 5)) > now);
+      let day = s?.day; if (!day) for (day = today > r.from ? today : r.from; dow(day) !== w || at(day, r.time) <= now;) day = addDays(day, 1);
+      const items = (s?.plan?.items || []).filter(Boolean);
+      return { ...r, w, s, day, time: s?.start_time.slice(0, 5) || r.time, name: s?.title || r.name, place: s?.place || r.place,
+        extra: s && items.length ? s.plan.type === "kulvar" ? s.plan.items.map((t, i) => t && `* ${i + 1}. Kulvar: ${t.replace(/\n+/g, ", ")}`).filter(Boolean) : items.map((t) => `* ${t}`) : r.extra };
+    };
+    const all = [2, 4, 0].map(run), cur = all.find((r) => r.w === S.strava) || all.reduce((a, b) => b.day < a.day ? b : a), key = "rz5-strava-ek-" + cur.w, on = store.get(key) === "1";
+    const date = dayText(cur.day), link = STRAVA_URL + "group_events/" + cur.id;
+    const title = `${cur.day === today ? cur.time < "12:00" ? "Bu sabah" : "Bu akşam" : cur.day === addDays(today, 1) ? "Yarın" : date} ${cur.what} var, katılıyor musun?`;
+    const text = `${cur.name}\n${date} ${cur.gun}, ${cur.time}\n${cur.place}${on ? "\n\n" + cur.extra.join("\n") : ""}\n\nKatılıyorsan etkinlikte "Gidiyorum"a bas:\n${link}`;
+    actions.stravaDay = async (w) => { S.strava = +w; await render(); };
+    actions.stravaExtra = async () => { store.set(key, on ? "" : "1"); await render(); };
+    actions.stravaTitle = () => common.copy(title); actions.stravaText = () => common.copy(text);
+    return html`<section class="in">${adminNav("yonetim-hatirlatma")}<h1>Strava hatırlatması</h1><div class="chips per">${all.map((r) => html`<button ${act("stravaDay", r.w)} aria-pressed="${String(r.w === cur.w)}">${r.gun}</button>`)}</div>
+      ${!cur.s && html`<p class="hint">Bu koşu Program'a girilmemiş, bilgiler her haftaki sabit düzene göre yazıldı. Tarihi ve yeri kontrol et.</p>`}
+      <article class="gonderi"><h2>${title}</h2><p class="body">${text}</p></article>
+      <button class="btn ghost" ${act("stravaExtra")} aria-pressed="${String(on)}">${on ? "✓ Koşu grupları metinde" : "Koşu gruplarını metne ekle"}</button>
+      <div class="btns"><button class="btn" ${act("stravaTitle")}>Başlığı kopyala</button><button class="btn" ${act("stravaText")}>Metni kopyala</button><a class="btn ghost" href="${STRAVA_URL}posts/new" target="_blank" rel="noopener">Strava'da gönderi aç</a></div>
+      <p class="hint">Paylaşmadan önce gönderenin RunZone5 olduğuna bak. ${cur.auto} Önce <a href="${STRAVA_URL}discussion" target="_blank" rel="noopener">kulüp gönderilerini</a> kontrol et.</p>
+      <p><a href="${link}" target="_blank" rel="noopener">Etkinliği ve katılanları gör</a></p></section>`;
+  },
   async "yonetim-hedefler"() {
     const now = isoDay().slice(0, 8) + "01", mon = S.month || now, cur = mon === now, [all, km] = await Promise.all([api.members(), api.kmTotals(monday(), mon)]);
     const tot = Object.fromEntries(km.map((x) => [x.user_id, x])), g = (x, p) => +(x.goals.find((z) => z.period === p)?.km || 0), k = (x, p) => +(tot[x.id]?.[p] || 0);
@@ -522,7 +557,7 @@ const manage = (x) => isAdmin() || (can("uyeler") && x.role !== "admin" && !x.pe
 const STAFF = { waiting: "Ödeme bekleniyor", declared: "Ödeme bildirildi", approved: "Onaylandı", cancelled: "İptal" };
 const STATUS = { pending: "Onay bekliyor", active: "Aktif", frozen: "Dondurulmuş" };
 const groups = (m, extra) => [...new Set([...m.map((x) => x.group_name), extra].filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
-const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-tanitim", "Tanıtım"], ["yonetim-yetkiler", "Yetkiler"]];
+const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-hatirlatma", "Strava"], ["yonetim-tanitim", "Tanıtım"], ["yonetim-yetkiler", "Yetkiler"]];
 const need_ = { yonetim: "uyeler" };
 const sections = () => ADMIN.filter(([k]) => ["yonetim-yetkiler", "yonetim-tanitim"].includes(k) ? isAdmin() : k === "yonetim-uyeler" ? can("uyeler") || can("hedefler") : can(need_[k] || k.slice(8)));
 const adminNav = (cur) => html`<nav class="sub" aria-label="Yönetim bölümleri">${sections().map(([k, t]) => html`<a href="#${k}" ${k === cur ? html`aria-current="page"` : ""}>${t}</a>`)}</nav>`;
@@ -534,14 +569,16 @@ function roleActions(m) {
     openSheet(x ? x.full_name : "Vasıf ver", html`${!x && select("Kime", "who", people.map((y) => [y.id, y.full_name + (y.title ? ` (${y.title})` : "")]), people[0].id)}<div class="chips">${Object.keys(PRESETS).map((p) => html`<button type="button" ${act("preset", p)}>${p}</button>`)}</div>${field("Vasıf", "title", x?.title, html`maxlength="40" placeholder="Pacer"`, "Hazır birini seç veya kendin yaz.")}<fieldset><legend>Panelde neleri yönetebilir?</legend>${Object.entries(PERMS).map(([k, [n, d]]) => html`<label class="check"><input type="checkbox" name="perm" value="${k}" ${x?.perms.includes(k) ? html`checked` : ""}><span>${n}<small>${d}</small></span></label>`)}</fieldset>`, {
       extra: x && (x.title || x.perms.length) && html`<button type="button" class="btn ghost" ${act("clearRole", x.id)}>Vasfı kaldır</button>`,
       submit: async (v, f) => {
-        const t = v.title.trim(), perms = [...f.querySelectorAll("[name=perm]:checked")].map((c) => c.value);
+        const t = v.title.trim(), perms = [...f.querySelectorAll("[name=perm]:checked:not(:disabled)")].map((c) => c.value);
         if (t.length < 2) throw new Error("Vasıf adını yaz");
         if (t.toLocaleLowerCase("tr") === "admin") throw new Error("Admin yalnızca sensin, başka bir vasıf adı yaz");
         await api.setRole(x?.id || v.who, t, perms); await done("Vasıf kaydedildi");
       },
     });
+    $("[name=title]", sheet).oninput = stravaKutusu; stravaKutusu();
   };
-  actions.preset = (p) => { $("[name=title]", sheet).value = p; sheet.querySelectorAll("[name=perm]").forEach((c) => { c.checked = PRESETS[p].includes(c.value); }); };
+  const stravaKutusu = () => { $("[name=perm][value=hatirlatma]", sheet).disabled = !stravaVasfi($("[name=title]", sheet).value); };
+  actions.preset = (p) => { $("[name=title]", sheet).value = p; sheet.querySelectorAll("[name=perm]").forEach((c) => { c.checked = PRESETS[p].includes(c.value); }); stravaKutusu(); };
   actions.clearRole = async (id) => { await api.setRole(id, "", []); await done("Vasıf kaldırıldı"); };
 }
 function memberActions(m) {
