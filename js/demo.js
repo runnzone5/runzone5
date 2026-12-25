@@ -26,7 +26,7 @@ export async function create() {
       { id: id(), title: "Göl yürüyüşü", detail: "Buluşma: 06:45\nHareket: 07:00\nAyrıntılar: example.com/yuruyus.", place: "Göl", starts_at: fromInput(addDays(today, 25) + "T07:00"), capacity: null, price: 1000, signup: "link", signup_url: "https://example.com/yuruyus", who: [] },
       { id: id(), title: "10K deneme koşusu", detail: "Süre tutulacak, sonuçlar panona işlenebilir.", place: "Sahil parkuru", starts_at: fromInput(addDays(today, 18) + "T08:30"), capacity: 3, who: ["u1", "u2", "u3"] }],
     runs: [], goals: [], bests: [], about: "Grubumuza hoş geldin! Bu yazıyı Yönetim > Tanıtım bölümünden değiştirebilirsin.",
-    site: { slogan: "Birlikte koşuyoruz", intro: "Örnek tanıtım.", benefits: "Haftalık program\nHedef km", facts: "Şehir: Örnek" }, codes: [{ id: 1, race: "Örnek Maraton", discount: "%20 indirim", code: "ORNEK20", url: null, valid_until: addDays(today, 30) }],
+    site: { slogan: "Birlikte koşuyoruz", intro: "Örnek tanıtım.", benefits: "Haftalık program\nHedef km", facts: "Şehir: Örnek", training: [{ day: "Salı", time: "19:30", place: "Stadyum girişi" }], training_note: "" }, codes: [{ id: 1, race: "Örnek Maraton", discount: "%20 indirim", code: "ORNEK20", url: null, valid_until: addDays(today, 30) }],
     sponsors: [{ id: 1, name: "Örnek Spor", detail: "Üyelere mağazada %10 indirim", url: "https://example.com", logo: null, sort: 1 }, { id: 2, name: "Örnek Kahve", detail: "", url: null, logo: null, sort: 2 }],
   };
   people.slice(0, 4).forEach((p, i) => {

@@ -463,6 +463,20 @@ const views = {
   async "yonetim-tanitim"() {
     const inf = await api.info();
     actions.about = () => openSheet("Tanıtım yazısı", area("Onay bekleyenlerin göreceği yazı", "about", inf.about, 4000), { submit: async (v) => { await api.saveAbout(v.about.trim()); await done("Yazı kaydedildi"); } });
+    // Misafir sayfasındaki haftalık antrenman günleri
+    const GUN = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+    const trainRow = (x, i) => html`<div class="gun">${select("Gün", "d" + i, [["", "Boş"], ...GUN.map((g) => [g, g])], x?.day || "")}${field("Saat", "t" + i, x?.time, T("time"))}${field("Adres", "a" + i, x?.place, html`maxlength="200"`)}</div>`;
+    actions.training = () => {
+      const l = inf.training || [];
+      openSheet("Haftalık antrenman", html`<p class="hint">Misafir sayfasında Etkinlikler'in başında görünür. Bir günü kaldırmak için günü "Boş" yap.</p><div class="gunler">${[...l, null].map(trainRow)}</div><button type="button" class="btn ghost" ${act("trainAdd")}>+ Gün ekle</button>${area("Not (isteğe bağlı)", "note", inf.training_note, 500)}`, {
+        submit: async (v) => {
+          const rows = [...Array(20).keys()].filter((i) => v["d" + i]).map((i) => ({ day: v["d" + i], time: need(v["t" + i], `${v["d" + i]} için saati seç`), place: need(v["a" + i].trim(), `${v["d" + i]} için adresi yaz`) }));
+          rows.sort((a, b) => GUN.indexOf(a.day) - GUN.indexOf(b.day) || (a.time < b.time ? -1 : 1));
+          await api.saveInfo({ training: rows, training_note: v.note.trim() }); await done("Haftalık antrenman güncellendi");
+        },
+      });
+    };
+    actions.trainAdd = () => { const w = $(".gunler", sheet), n = w.children.length; if (n >= 14) throw new Error("En fazla 14 satır olabilir"); w.insertAdjacentHTML("beforeend", String(trainRow(null, n))); $(`[name=d${n}]`, sheet).focus(); };
     actions.showcase = () => openSheet("Misafir sayfası", html`${field("Slogan", "slogan", inf.slogan, html`maxlength="80"`)}${area("Kısa tanıtım", "intro", inf.intro, 1000)}${area("Üyelere özel avantajlar", "benefits", inf.benefits, 2000)}<small>Her satıra bir avantaj yaz.</small>${area("Künye", "facts", inf.facts, 1500)}<small>Her satıra bir bilgi yaz. Örnek:<br>Kuruluş: yıl<br>Şehir: şehir adı<br>Antrenman günleri: günler<br>İletişim: numara veya e-posta</small>`, {
       submit: async (v) => { const t = (x) => x.replace(/\r/g, "").trim(); await api.saveInfo({ slogan: need(t(v.slogan), "Slogan yaz"), intro: t(v.intro), benefits: t(v.benefits), facts: t(v.facts) }); await done("Misafir sayfası kaydedildi"); },
     });
@@ -487,7 +501,7 @@ const views = {
       });
     };
     actions.delSponsor = (id) => ask("Sponsoru sil", "Sponsor herkesin ekranından kalkar.", "Sil", async () => { await api.delSponsor(+id); await done("Sponsor silindi"); });
-    return html`<section class="in">${adminNav("yonetim-tanitim")}<h1>Tanıtım</h1><h2>Misafir sayfası</h2><p class="hint">Üye olmayanlar etkinliklerle birlikte buradaki bilgileri görür.</p><div class="btns"><button class="btn" ${act("showcase")}>Yazıları düzenle</button><a class="btn ghost" href="kayit.html" target="_blank" rel="noopener">Sayfayı gör</a></div>
+    return html`<section class="in">${adminNav("yonetim-tanitim")}<h1>Tanıtım</h1><h2>Misafir sayfası</h2><p class="hint">Üye olmayanlar etkinliklerle birlikte buradaki bilgileri görür.</p><div class="btns"><button class="btn" ${act("showcase")}>Yazıları düzenle</button><button class="btn" ${act("training")}>Haftalık antrenman</button><a class="btn ghost" href="kayit.html" target="_blank" rel="noopener">Sayfayı gör</a></div>
       <h2>İndirim kodları</h2><p class="hint">Yarış veya marka indirimleri. Kodu yalnızca üyeler görür, misafirler adını ve indirimi görür.</p><button class="btn" ${act("code")}>İndirim kodu ekle</button>${inf.codes.length ? html`<ul class="rows">${inf.codes.map((c) => html`<li><button ${act("code", c.id)}><strong>${c.race}</strong><span>${[c.discount, c.code, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.valid_until && c.valid_until < isoDay() && html`<em class="tag">Süresi doldu</em>`}</button></li>`)}</ul>` : empty("Henüz indirim kodu yok.")}
       <h2>Onay bekleyen ekranı</h2><p class="hint">Kayıt olup onay bekleyenler bu yazıyı, sponsorları ve Instagram bağlantısını görür.</p><p class="body quote">${inf.about || "Yazı yok."}</p><button class="btn ghost" ${act("about")}>Yazıyı düzenle</button>
       <h2>Sponsorlar</h2><p class="hint">Misafir sayfasında, üyelerin Pano ekranında ve onay bekleyen ekranında görünür.</p><button class="btn" ${act("sponsor")}>Sponsor ekle</button>${inf.sponsors.length ? html`<ul class="rows">${inf.sponsors.map((s) => html`<li><button ${act("sponsor", s.id)}><strong>${s.name}</strong><span>${s.url || "Bağlantı yok"}</span><em class="tag">${s.logo ? "Logolu" : "Logosuz"}</em></button></li>`)}</ul>` : empty("Henüz sponsor yok.")}</section>`;
