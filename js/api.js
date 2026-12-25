@@ -67,10 +67,11 @@ export async function create() {
       .map((p) => ({ user_id: p.user_id, joined_at: p.joined_at, ...p.profiles })),
 
     async board(id, from) {
-      const [runs, goals, bests] = await Promise.all([
+      const [runs, goals, bests, log] = await Promise.all([
         sb.from("runs").select("*").eq("user_id", id).gte("day", from).order("day", { ascending: false }).order("id", { ascending: false }),
-        sb.from("goals").select("*").eq("user_id", id), sb.from("bests").select("*").eq("user_id", id)]);
-      return { runs: ok(runs).map((r) => ({ ...r, km: +r.km })), goals: ok(goals), bests: ok(bests) };
+        sb.from("goals").select("*").eq("user_id", id), sb.from("bests").select("*").eq("user_id", id),
+        sb.from("runs").select("day,km").eq("user_id", id).order("day", { ascending: false }).limit(1000)]); // ödüller için bütün koşular
+      return { runs: ok(runs).map((r) => ({ ...r, km: +r.km })), goals: ok(goals), bests: ok(bests), log: ok(log) };
     },
     saveRun: save("runs"), delRun: del("runs"),
     saveBest: async (b) => ok(await sb.from("bests").upsert(b)),

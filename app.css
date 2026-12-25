@@ -217,3 +217,36 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .gonderi h2 { margin: 0 0 10px; }
 .gonderi .body { margin: 0; overflow-wrap: anywhere; }
 .check:has(:disabled) { opacity: .45; }
+.rozet { display: block; width: 100%; height: auto; }
+.rozet .d, .rozet .s { fill: var(--c); }
+.rozet .i { fill: #17181c; }
+.rozet .p { fill: none; stroke: var(--c); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.rozet text { fill: #fff; font: 700 33px BC, sans-serif; text-anchor: middle; }
+.rozet.yok .d { fill: var(--line); }
+.rozet.yok .i { fill: var(--bg); }
+.rozet.yok .s { fill: var(--line); }
+.rozet.yok .p { stroke: var(--line); }
+.rozet.yok text { fill: var(--mute); }
+.yolda { border-top: 2px solid var(--ink); }
+.yolda li { display: grid; grid-template-columns: 62px 1fr; gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.yolda strong { display: block; font: 700 22px/1.2 BC, sans-serif; }
+.yolda span { display: block; color: var(--mute); font-size: 15px; line-height: 1.35; }
+.yol { display: block; height: 8px; margin-top: 8px; border-radius: 3px; background: var(--soft); overflow: hidden; }
+.yol b { display: block; height: 100%; background: var(--red); }
+.rozetler { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 14px 12px; margin: 4px 0 8px; }
+.rozetler li { display: grid; gap: 6px; align-content: start; justify-items: center; text-align: center; font-size: 14px; line-height: 1.25; }
+.rozetler .rozet { max-width: 76px; }
+.rozetler.son { grid-template-columns: repeat(4, 1fr); margin-top: 16px; }
+.odul .hint { margin-top: 10px; }
+.kutla { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
+.kutla .rozet { max-width: 150px; animation: rozet .5s cubic-bezier(.2, 1.5, .5, 1); }
+.kutla strong { font: 700 24px/1.15 BC, sans-serif; }
+.kutlaYazi { text-align: center; }
+@keyframes rozet { from { transform: scale(.4) rotate(-14deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .kutla .rozet { animation: none; } }
+.kural { padding-inline-start: 20px; list-style: disc; font-size: 16px; }
+.kural li { margin-bottom: 6px; }
+.me { position: relative; }
+.me .rozet { position: absolute; right: -9px; bottom: -8px; width: 24px; }
+.me .rozet text { display: none; }
+.rozetler.bes { grid-template-columns: repeat(5, 1fr); gap: 8px; }

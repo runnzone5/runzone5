@@ -1,5 +1,5 @@
 // Sürüm değişince sw.js içindeki CACHE ve SURUMLER.md de güncellenir.
-export const VERSION = "1.14.0";
+export const VERSION = "1.15.0";
 // Güvenli HTML: ${} içindeki her değer kaçışlanır; iç içe html`` ve diziler olduğu gibi kalır.
 class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
 const esc = (v) => v instanceof Safe ? v.s : Array.isArray(v) ? v.map(esc).join("")
@@ -91,3 +91,24 @@ export const sponsorView = (list) => list.length ? html`<h2>Sponsorlarımız</h2
 })}</div>` : "";
 export const lines = (t) => (t || "").split("\n").map((x) => x.trim()).filter(Boolean);
 export const until = (d) => d ? `Son gün ${dayText(d)}` : "";
+
+// Ödüller: rozetler saklanmaz, koşu kayıtlarından hesaplanır; kayıt silinirse rozet de gider.
+// Hafta: 2 ayrı günde en az 2 km'lik koşu. Ayda bir hafta mola hakkı seriyi bozmaz, artırmaz da.
+export const SERI = [4, 8, 12, 26, 52], AYLIK = [50, 100, 150], EN_AZ = 2;
+export function awards(log, today = isoDay()) {
+  const weeks = {}, months = {}, earned = [], used = new Set(), now = monday(today);
+  for (const r of [...log].filter((x) => x.day <= today).sort((a, b) => a.day < b.day ? -1 : 1)) {
+    const m = r.day.slice(0, 7), old = months[m] || 0, km = months[m] = Math.round((old + +r.km) * 100) / 100;
+    for (const n of AYLIK) if (old < n && km >= n) earned.push({ id: `${m}:${n}`, kind: "ay", n, month: m, at: r.day });
+    if (+r.km >= EN_AZ) (weeks[monday(r.day)] ??= new Set()).add(r.day);
+  }
+  let streak = 0, best = 0;
+  for (let w = Object.keys(weeks).sort()[0]; w && w <= now; w = addDays(w, 7)) {
+    const days = [...(weeks[w] || [])];
+    if (days.length >= 2) {
+      streak++;
+      if (streak > best) { best = streak; if (SERI.includes(best)) earned.push({ id: "h" + best, kind: "hafta", n: best, at: days[1] }); }
+    } else if (w < now && streak) { if (used.has(w.slice(0, 7))) streak = 0; else used.add(w.slice(0, 7)); }
+  }
+  return { streak, best, week: weeks[now]?.size || 0, rest: !used.has(now.slice(0, 7)), km: months[today.slice(0, 7)] || 0, earned: earned.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0) };
+}

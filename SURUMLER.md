@@ -3,6 +3,13 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.15.0 (25 Aralık 2026)
+
+- Pano'da Ödüllerim: haftalık bağlılık (4, 8, 12, 26, 52 hafta) ve aylık km (50, 100, 150) rozetleri
+- Hafta 2 ayrı günde en az 2 km'lik koşuyla tamamlanır; ayda bir hafta mola hakkı seriyi korur
+- Yeni rozette kutlama ekranı; son kazanılan rozet profil düğmesinde görünür
+- Haftayı 1 koşuyla geçirene Pazar 16.00'da hatırlatma
+
 ## 1.14.0 (25 Aralık 2026)
 
 - Yönetim > Strava: koşu gönderisinin başlığı ve metni hazır gelir, kopyalanır (runzone5-hatirlatma projesi). Yalnızca Admin ile izin verilen Coach ve Kaptan görür

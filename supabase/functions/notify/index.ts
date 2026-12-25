@@ -98,6 +98,7 @@ Deno.serve(async (req) => {
     for (const r of rem.data as any[]) {
       const ids = new Set(r.users);
       const m = r.kind === "kosu" ? { title: r.title, body: r.body, page: `kosu-${r.day}` }
+        : r.kind === "seri" ? { title: r.title, body: r.body, page: "pano" }
         : { title: r.kind === "program" ? "Program" : "Etkinlik", body: `${r.title}\n${r.body}`, page: r.kind === "program" ? "program" : "etkinlikler" };
       jobs.push({ to: subs.data.filter((s) => ids.has(s.user_id)), ttl: 36000, msg: { id: `${r.kind}-${r.id}-${r.day}`, ...m } });
     }

@@ -66,7 +66,7 @@ export async function create() {
     registrations: async (i) => copy(regs.filter((r) => r.event_id === i)), setRegistration: async (i, s) => { regs.find((x) => x.id === i).status = s; }, delRegistration: async (i) => { regs.splice(regs.findIndex((x) => x.id === i), 1); },
     eventSheet: async () => null,
     participants: async (i) => db.events.find((x) => x.id === i).who.map((u) => ({ ...people.find((p) => p.id === u), user_id: u, joined_at: new Date().toISOString() })),
-    board: async (u, from) => copy({ runs: db.runs.filter((r) => r.user_id === u && r.day >= from).sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.id - a.id), goals: db.goals.filter((g) => g.user_id === u), bests: db.bests.filter((b) => b.user_id === u) }),
+    board: async (u, from) => copy({ runs: db.runs.filter((r) => r.user_id === u && r.day >= from).sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : b.id - a.id), goals: db.goals.filter((g) => g.user_id === u), bests: db.bests.filter((b) => b.user_id === u), log: db.runs.filter((r) => r.user_id === u) }),
     saveRun: save("runs"), delRun: del("runs"),
     saveBest: async (b) => { db.bests = db.bests.filter((x) => !(x.user_id === b.user_id && x.distance === b.distance)); db.bests.push(b); },
     delBest: async (u, d) => { db.bests = db.bests.filter((x) => !(x.user_id === u && x.distance === d)); },

@@ -1,4 +1,4 @@
-import { VERSION, html, isoDay, addDays, monday, dayText, when, whenE, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv, money, parsePhone, fmtPhone, parseIban, fmtIban, STEPS, payBox, peopleFields, bindPeople, readGuests, party, insta, sponsorView, lines, until, linked, BOLUM, layoutOf } from "./util.js";
+import { VERSION, html, isoDay, addDays, monday, dayText, when, whenE, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv, money, parsePhone, fmtPhone, parseIban, fmtIban, STEPS, payBox, peopleFields, bindPeople, readGuests, party, insta, sponsorView, lines, until, linked, BOLUM, layoutOf, awards, SERI, AYLIK, EN_AZ } from "./util.js";
 const CFG = window.APP_CONFIG || {};
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), sheet = $("#sheet");
@@ -82,6 +82,7 @@ function boardView(d, own) {
       <div class="month"><span>Bu ay <b>${num(mo)}${gm ? html` / ${num(gm)}` : ""} km</b></span>${gm || !own ? html`<span>${rest(mo, gm)}</span>` : ""}</div>
       ${(own || can("hedefler")) && html`<button class="btn" ${act("run")}>Koşu ekle</button>`}${own && html`<button class="btn ghost" ${act("goal")}>${gw || gm ? "Hedefimi değiştir" : "Hedefimi belirle"}</button>`}
     </div></section>
+    ${awardView(awards(d.log), own)}
     <section class="in"><h2>En iyi süreler</h2><div class="bests">${Object.entries(DIST).map(([k, [name, km]]) => {
       const b = d.bests.find((x) => x.distance === k);
       return html`<button ${act("best", k)}><span>${name}</span><strong>${b ? fmtTime(b.seconds) : "Ekle"}</strong><small>${b ? `${fmtTime(Math.round(b.seconds / km))} /km` : "Süre girilmedi"}</small></button>`;
@@ -89,6 +90,41 @@ function boardView(d, own) {
     <section class="in"><h2>Son koşu</h2>${d.runs.length ? html`<ul class="rows">${runRow(d.runs[0])}</ul>${d.runs.length > 1 && html`<button class="link" ${act("runs")}>Önceki koşular</button>`}` : empty(own ? "İlk koşunu ekle, haftalık toplamın burada büyüsün." : "Kayıtlı koşu yok.")}</section>
     <section class="in"><h2>Son 4 hafta</h2><div class="bars small ${gw ? "goal" : ""}">${weeks.map(([m, km]) => html`<div><span>${m === mon ? "Bu hafta" : dayText(m, { day: "numeric", month: "short" })}</span><i><b class="${gw && km >= gw ? "hit" : ""}" style="width:${km / max * 100}%"></b></i><strong>${num(km)} km</strong>${mark(km, m === mon)}</div>`)}</div></section>`;
 }
+// Ödüller ------------------------------------------------------------------
+const ZONE = { 4: "#a9b4bd", 8: "#3d8fe0", 12: "#2fb378", 26: "#f59a33", 52: "#ec3d33", 50: "#3d8fe0", 100: "#f59a33", 150: "#ec3d33" };
+const badge = (kind, n, on) => html`<svg class="rozet ${on ? "" : "yok"}" style="--c:${ZONE[n]}" viewBox="0 0 100 108" aria-hidden="true">${kind === "hafta"
+  ? html`<path class="d" d="M50 3 95 28.5v51L50 105 5 79.5v-51Z"/><path class="i" d="M50 14 85.5 34v40L50 94 14.5 74V34Z"/><path class="s" d="M51 21c2 9 12 14 9 25-2 7-18 7-20 0-2-7 2-9 4-14 1 3 3 4 4 5 3-5 4-10 3-16Z"/><text x="50" y="80">${n}</text>`
+  : html`<circle class="d" cx="50" cy="54" r="48"/><circle class="i" cx="50" cy="54" r="38.5"/><path class="p" d="M17 40h15l6-13 8 25 7-16 4 4h26"/><text x="50" y="78">${n}</text>`}</svg>`;
+const ayAdi = (m) => dayText(m + "-01", { month: "long", ...(m.slice(0, 4) !== isoDay().slice(0, 4) && { year: "numeric" }) });
+const odulAdi = (e) => e.kind === "hafta" ? `${e.n} hafta üst üste` : `${ayAdi(e.month)}: ${e.n} km`;
+function awardView(a, own) {
+  const ns = SERI.find((n) => n > a.best), nm = AYLIK.find((n) => n > a.km), ay = isoDay().slice(0, 7);
+  const has = (id) => a.earned.some((e) => e.id === id), tile = (b, t) => html`<li>${b}<span>${t}</span></li>`;
+  actions.awards = () => {
+    const old = [...new Set(a.earned.filter((e) => e.kind === "ay" && e.month !== ay).map((e) => e.month))].reverse();
+    openSheet(own ? "Ödüllerim" : "Ödülleri", html`<h3>Haftalık bağlılık</h3><ul class="rozetler bes">${SERI.map((n) => tile(badge("hafta", n, has("h" + n)), `${n} hafta`))}</ul>
+      <h3>${ayAdi(ay)}</h3><ul class="rozetler">${AYLIK.map((n) => tile(badge("ay", n, has(`${ay}:${n}`)), `${n} km`))}</ul>
+      ${old.length ? html`<h3>Geçmiş aylar</h3><ul class="rozetler">${old.map((m) => { const n = Math.max(...a.earned.filter((e) => e.month === m).map((e) => e.n)); return tile(badge("ay", n, true), ayAdi(m)); })}</ul>` : ""}
+      <h3>Nasıl kazanılır?</h3><ul class="kural"><li>Hafta Pazartesi başlar, Pazar gecesi biter. İki ayrı günde koşan haftayı tamamlar.</li><li>${EN_AZ} km'den kısa koşular haftaya sayılmaz.</li><li>Ayda bir hafta mola hakkın var. O hafta serin bozulmaz ama artmaz da.</li><li>Aylık km her ayın birinde sıfırdan başlar. Kazandığın rozet kalır.</li></ul>`);
+  };
+  const row = (b, title, text, p) => html`<li>${b}<div><strong>${title}</strong><span>${text}</span><i class="yol"><b style="width:${Math.min(1, p) * 100}%"></b></i></div></li>`;
+  const wk = a.week >= 2 ? "Bu hafta tamam" : `Bu hafta ${a.week}/2 koşu`;
+  const last = a.earned.slice(-4).reverse();
+  return html`<section class="in odul"><h2>${own ? "Ödüllerim" : "Ödülleri"}</h2><ul class="yolda">
+    ${row(badge("hafta", ns || 52, !ns), a.streak ? `${a.streak} haftalık seri` : "Haftalık seri", ns ? `${wk}. ${ns} hafta rozetine ${ns - a.streak} hafta kaldı` : `${wk}. En üst rozet kazanıldı`, ns ? a.streak / ns : 1)}
+    ${row(badge("ay", nm || 150, !nm), `${ayAdi(ay)}: ${num(a.km)} km`, nm ? `${nm} km rozetine ${num(nm - a.km)} km kaldı` : "Bu ayın en üst rozeti kazanıldı", nm ? a.km / nm : 1)}</ul>
+    ${a.streak && !a.rest ? html`<p class="hint">Bu ayın mola hakkı kullanıldı.</p>` : ""}
+    ${last.length ? html`<ul class="rozetler son">${last.map((e) => html`<li>${badge(e.kind, e.n, true)}<span>${odulAdi(e)}</span></li>`)}</ul>` : ""}
+    <button class="link" ${act("awards")}>Bütün ödüller ve kurallar</button></section>`;
+}
+// Yeni kazanılanı bir kez kutla. İlk açılışta eldeki rozetler sessizce not edilir.
+function newAwards(a) {
+  const k = "rz5-odul-" + S.me.id, old = store.get(k), ids = a.earned.map((e) => e.id), last = a.earned.at(-1);
+  store.set(k, ids.join(",")); store.set("rz5-rozet-" + S.me.id, last ? `${last.kind},${last.n}` : "");
+  if (old != null) { const had = old.split(","), yeni = a.earned.filter((e) => !had.includes(e.id)); if (yeni.length) S.party = yeni; }
+}
+const myBadge = () => { const [kind, n] = (store.get("rz5-rozet-" + S.me.id) || "").split(","); return ZONE[n] ? badge(kind, +n, true) : ""; };
+const kutla = (list) => openSheet(list.length > 1 ? "Yeni ödüllerin var!" : "Yeni ödül!", html`<ul class="rozetler kutla">${list.map((e) => html`<li>${badge(e.kind, e.n, true)}<strong>${odulAdi(e)}</strong></li>`)}</ul><p class="kutlaYazi">Eline, ayağına sağlık! Böyle devam.</p><button type="button" class="btn" data-close>Devam</button>`);
 // Vücut kitle endeksi: ölçüler yalnızca bu telefonda durur, sunucuya hiç gönderilmez.
 const VKI = [["18,5 altı", 18.5], ["18,5 – 24,9", 25], ["25 – 29,9", 30], ["30 ve üstü", Infinity]]; // Dünya Sağlık Örgütü, 18 yaş ve üstü
 const bodyKey = () => "rz5-vucut-" + S.me.id;
@@ -265,7 +301,7 @@ function askCard(list, runs) {
 const views = {
   async pano() {
     const [d, ev, an, inf, ses] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info(), api.sessions(addDays(isoDay(), -1), isoDay())]);
-    boardActions(d, S.me.id); bodyActions(); setUnread(an);
+    boardActions(d, S.me.id); bodyActions(); setUnread(an); newAwards(awards(d.log));
     const codes = inf.codes.filter((c) => !c.valid_until || c.valid_until >= isoDay());
     actions.codes = () => openSheet("İndirim kodları", html`<ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button type="button" class="code" ${act("copyCode", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>`);
     actions.copyCode = async (c) => { await navigator.clipboard.writeText(c); sheet.querySelectorAll(".code").forEach((b) => { $("small", b).textContent = b.dataset.id === c ? "Kopyalandı ✓" : "Kopyala"; }); };
@@ -697,7 +733,7 @@ function paint(r, body, acts) {
   shown = acts; body = String(body);
   const tabs = sections().length ? [...TABS, ADM] : TABS, sx = $(".sub")?.scrollLeft || 0;
   const top = String(html`${api.demo && html`<div class="demo"><span>Demo: örnek veriler, yenileyince sıfırlanır</span><button ${act("asMember")}>${S.asMember ? "Admin ol" : "Üye gözüyle bak"}</button></div>`}
-    <header class="top"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><button class="me" ${act("profile")} aria-label="Profil ve ayarlar">${S.me.full_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("")}</button></div></header>`);
+    <header class="top"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><button class="me" ${act("profile")} aria-label="Profil ve ayarlar">${S.me.full_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("")}${myBadge()}</button></div></header>`);
   const nav = String(html`<nav class="tabs" aria-label="Ana menü">${tabs.map(([k, n, p]) => html`<a href="#${k}" ${(k === "yonetim" ? r.startsWith(k) : r === k) ? html`aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}${k === "duyurular" && S.unread && html`<i class="dot" aria-label="okunmamış"></i>`}</a>`)}</nav>`);
   const same = page.r === r && page.top === top && $(".tabs");
   if (same && page.body === body && page.nav === nav) return;
@@ -733,6 +769,7 @@ async function render() {
   if (t !== token) return;
   if (!S.member) pages[r] = { body, acts: actions };
   paint(r, body, actions);
+  if (S.party && r === "pano" && !S.ask && !sheet.open) { kutla(S.party); S.party = null; }
   if (S.ask && r === "pano" && actions.askRun) { const day = S.ask; S.ask = null; if (day <= isoDay() && day >= addDays(isoDay(), -7)) actions.askRun(day); }
 }
 // Sekme değişince beklemeden geç: varsa sayfanın son hali görünür, yenisi arkadan gelir.
