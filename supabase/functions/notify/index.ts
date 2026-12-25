@@ -91,13 +91,15 @@ Deno.serve(async (req) => {
       jobs.push({ to: subs.data.filter((s) => s.user_id === r.user_id), msg: { id: "odeme-" + r.id, title: "Kaydın kesinleşti", body: `${r.events.title}: ödemen onaylandı, görüşmek üzere!`, page: "etkinlikler" } });
     }
 
-    // Hatırlatmalar: program koşu günü, etkinlik bir gün önce (saatleri 15-hatirlatma.sql belirler)
+    // Hatırlatmalar: program koşu günü, etkinlik bir gün önce koşu sonrası soru (saatleri 18-kosu-sorusu.sql belirler)
     const rem = await db.rpc("claim_reminders");
     if (rem.error) throw rem.error;
     // deno-lint-ignore no-explicit-any
     for (const r of rem.data as any[]) {
       const ids = new Set(r.users);
-      jobs.push({ to: subs.data.filter((s) => ids.has(s.user_id)), ttl: 36000, msg: { id: `${r.kind}-${r.id}-${r.day}`, title: r.kind === "program" ? "Program" : "Etkinlik", body: `${r.title}\n${r.body}`, page: r.kind === "program" ? "program" : "etkinlikler" } });
+      const m = r.kind === "kosu" ? { title: r.title, body: r.body, page: `kosu-${r.day}` }
+        : { title: r.kind === "program" ? "Program" : "Etkinlik", body: `${r.title}\n${r.body}`, page: r.kind === "program" ? "program" : "etkinlikler" };
+      jobs.push({ to: subs.data.filter((s) => ids.has(s.user_id)), ttl: 36000, msg: { id: `${r.kind}-${r.id}-${r.day}`, ...m } });
     }
 
     let sent = 0, failed = 0;
