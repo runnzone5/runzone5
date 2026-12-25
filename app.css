@@ -124,3 +124,31 @@ fieldset{margin:0;padding:0;border:0}legend{padding:0;margin-bottom:4px;font-wei
 .hero .ghost { color: #fff; border-color: #5a5d67; }
 th:last-child { text-align: end; padding-inline-end: 0; }
 td small { white-space: nowrap; }
+.bars.small { gap: 6px; font-size: 15px; }
+.bars.small i { height: 8px; }
+.bars.small strong { min-width: 56px; }
+.bars.goal div { grid-template-columns: 64px 1fr 60px 104px; }
+.bars em { font-style: normal; font-size: 14px; color: var(--mute); }
+.bars em.hit { color: light-dark(#17663f, #5fd39a); font-weight: 600; }
+.bars b.hit { background: #2fb378; }
+main { touch-action: pan-y pinch-zoom; }
+.from-right { animation: gir .22s ease-out; --x: 60%; }
+.from-left { animation: gir .22s ease-out; --x: -60%; }
+@keyframes gir { from { transform: translateX(var(--x)); opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .from-right, .from-left { animation: none; } }
+.ptempo, .pkulvar { display: none; gap: 14px; }
+form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] option[value=kulvar]:checked) .pkulvar { display: grid; }
+.tempo { margin-top: 8px; }
+.prog .tempo li { padding: 7px 0 7px 16px; border: 0; position: relative; font-weight: 600; }
+.prog .tempo li::before { content: ""; position: absolute; inset: 9px auto 9px 0; width: 5px; border-radius: 3px; background: #ec3d33; }
+.prog .tempo li:nth-child(2)::before { background: #f59a33; }
+.prog .tempo li:nth-child(3)::before { background: #2fb378; }
+.prog .tempo li:nth-child(n+4)::before { background: #3d8fe0; }
+.plan summary { cursor: pointer; list-style: none; }
+.plan summary::-webkit-details-marker { display: none; }
+.plan .more { display: flex; align-items: center; justify-content: space-between; min-height: 40px; color: var(--redt); font-weight: 600; }
+.plan .more::after, .lane summary::after { content: ""; width: 9px; height: 9px; margin-inline-end: 5px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.plan[open] > summary .more::after, .lane[open] summary::after { transform: rotate(225deg); }
+.lane { border-top: 1px solid var(--line); }
+.lane summary { display: flex; align-items: center; justify-content: space-between; min-height: 50px; font: 700 21px/1.1 BC, sans-serif; }
+.lane .body { padding-bottom: 14px; }

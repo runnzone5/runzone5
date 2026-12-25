@@ -3,6 +3,16 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.3.0 (25 Aralık 2026)
+
+- Pano: son 4 hafta, yeniden eskiye, daha küçük görünüm
+- Programda salı için tempo grupları, perşembe için 4 kulvar
+- Hatırlatma bildirimleri: koşu günü 10.00, sabah koşularında bir akşam önce 20.00, etkinliklerde bir gün önce 10.00
+- Ekranı sağa sola kaydırarak sekmeler arasında geçiş
+- Hedefe göre değişen motive sözleri
+- "Yarış indirimleri" bölümü "İndirim kodları" oldu, marka kodları da girilebilir
+- Son koşu haftaların üstünde, yalnızca en yenisi; eskiler "Önceki koşular"da
+
 ## 1.2.0 (24 Aralık 2026)
 
 - Koşucu haftalık ve aylık hedefini kendi panosundan belirler
