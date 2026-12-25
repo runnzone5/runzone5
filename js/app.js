@@ -9,7 +9,7 @@ let api, actions = {}, token = 0;
 const isAdmin = () => S.me?.role === "admin" && !S.asMember;
 const can = (p) => isAdmin() || (!S.asMember && !!S.me?.perms?.includes(p));
 const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Antrenman programını hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef ve km takibi, koşu ve süreleri düzeltme"] };
-const PRESETS = { "Yönetici": Object.keys(PERMS), "Antrenör": ["program", "hedefler"], "Etkinlik sorumlusu": ["etkinlikler", "duyurular"], "Kaptan": [] };
+const PRESETS = { "Pacer": [], "Kaptan": [], "Coach": ["program", "hedefler"], "Sosyal Medya": ["duyurular"] };
 const vasif = (x) => x.role === "admin" ? "Admin" : x.title || "Üye";
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -140,7 +140,7 @@ function bodyActions() {
       <p class="hint">Bu bir teşhis değildir. Sağlığınla ilgili sorun için doktoruna danış.</p>
       <div class="btns"><button type="button" class="btn" ${act("bodyNew")}>Yeni ölçü gir</button><button type="button" class="link" ${act("bodyDel")}>Ölçülerimi sil</button></div>`);
   };
-  actions.bodyNew = () => store.get(bodyKey() + "-uyari") ? form() : ask("Senden başkası göremez", "Gireceğin boy, kilo ve bel ölçüsünü yalnızca sen görürsün. Yönetici ve antrenörler de göremez. Bilgiler sadece bu telefonda durur, hiçbir yere gönderilmez. Telefon değiştirirsen veya uygulamayı silersen kaybolur.", "Anladım, devam et", () => { store.set(bodyKey() + "-uyari", "1"); form(); });
+  actions.bodyNew = () => store.get(bodyKey() + "-uyari") ? form() : ask("Senden başkası göremez", "Gireceğin boy, kilo ve bel ölçüsünü yalnızca sen görürsün. Admin ve coach da göremez. Bilgiler sadece bu telefonda durur, hiçbir yere gönderilmez. Telefon değiştirirsen veya uygulamayı silersen kaybolur.", "Anladım, devam et", () => { store.set(bodyKey() + "-uyari", "1"); form(); });
   actions.bodyDel = () => ask("Ölçülerimi sil", "Bu telefondaki bütün ölçülerin silinir. Geri alınamaz.", "Sil", async () => { bodyClear(); await done("Ölçülerin silindi"); });
 }
 function boardActions(d, uid) {
@@ -413,7 +413,7 @@ function roleActions(m) {
   actions.role = (id) => {
     const x = m.find((y) => y.id === id), people = m.filter((y) => y.role !== "admin" && y.status === "active").sort((a, b) => a.full_name.localeCompare(b.full_name, "tr"));
     if (!people.length) return toast("Önce bir üyeyi onayla", true);
-    openSheet(x ? x.full_name : "Vasıf ver", html`${!x && select("Kime", "who", people.map((y) => [y.id, y.full_name + (y.title ? ` (${y.title})` : "")]), people[0].id)}<div class="chips">${Object.keys(PRESETS).map((p) => html`<button type="button" ${act("preset", p)}>${p}</button>`)}</div>${field("Vasıf", "title", x?.title, html`maxlength="40" placeholder="Yönetici"`, "Hazır birini seç veya kendin yaz.")}<fieldset><legend>Panelde neleri yönetebilir?</legend>${Object.entries(PERMS).map(([k, [n, d]]) => html`<label class="check"><input type="checkbox" name="perm" value="${k}" ${x?.perms.includes(k) ? html`checked` : ""}><span>${n}<small>${d}</small></span></label>`)}</fieldset>`, {
+    openSheet(x ? x.full_name : "Vasıf ver", html`${!x && select("Kime", "who", people.map((y) => [y.id, y.full_name + (y.title ? ` (${y.title})` : "")]), people[0].id)}<div class="chips">${Object.keys(PRESETS).map((p) => html`<button type="button" ${act("preset", p)}>${p}</button>`)}</div>${field("Vasıf", "title", x?.title, html`maxlength="40" placeholder="Pacer"`, "Hazır birini seç veya kendin yaz.")}<fieldset><legend>Panelde neleri yönetebilir?</legend>${Object.entries(PERMS).map(([k, [n, d]]) => html`<label class="check"><input type="checkbox" name="perm" value="${k}" ${x?.perms.includes(k) ? html`checked` : ""}><span>${n}<small>${d}</small></span></label>`)}</fieldset>`, {
       extra: x && (x.title || x.perms.length) && html`<button type="button" class="btn ghost" ${act("clearRole", x.id)}>Vasfı kaldır</button>`,
       submit: async (v, f) => {
         const t = v.title.trim(), perms = [...f.querySelectorAll("[name=perm]:checked")].map((c) => c.value);
