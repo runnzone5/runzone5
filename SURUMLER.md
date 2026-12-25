@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.6.0 (25 Aralık 2026)
+
+- Vücut kitle endeksi: Gizle / Göster düğmesi ve Durum Değerlendirmesi
+
 ## 1.5.1 (25 Aralık 2026)
 
 - Vücut kitle endeksi sonucu Pano'daki bölümün içinde görünür

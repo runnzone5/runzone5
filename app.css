@@ -157,3 +157,10 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .vki { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 14px; text-align: center; }
 .vki li { padding: 8px 2px; border-top: 6px solid var(--line); color: var(--mute); }
 .vki [aria-current] { border-color: var(--red); color: var(--ink); font-weight: 700; }
+.bodyhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.durum { margin: 10px 0 14px; }
+.durum summary { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border: 2px solid var(--line); border-radius: 6px; font-size: 15px; font-weight: 600; cursor: pointer; list-style: none; }
+.durum summary::-webkit-details-marker { display: none; }
+.durum summary::after { content: "+"; margin-inline-start: 10px; color: var(--redt); }
+.durum[open] summary::after { content: "–"; }
+.durum p { margin: 10px 0 0; }
