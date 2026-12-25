@@ -131,7 +131,7 @@ td small { white-space: nowrap; }
 .bars em { font-style: normal; font-size: 14px; color: var(--mute); }
 .bars em.hit { color: light-dark(#17663f, #5fd39a); font-weight: 600; }
 .bars b.hit { background: #2fb378; }
-main { touch-action: pan-y pinch-zoom; }
+html { touch-action: pan-y pinch-zoom; }
 .from-right { animation: gir .22s ease-out; --x: 60%; }
 .from-left { animation: gir .22s ease-out; --x: -60%; }
 @keyframes gir { from { transform: translateX(var(--x)); opacity: .3; } }
