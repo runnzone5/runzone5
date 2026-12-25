@@ -173,3 +173,19 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .next.open { position: relative; width: 100%; margin: 26px 0; padding-right: 44px; border: 0; text-align: start; font: inherit; }
 .next.open strong { font: 700 24px/1.2 BC, sans-serif; }
 .next.open::after { content: "›"; position: absolute; right: 18px; top: 50%; transform: translateY(-54%); color: var(--redt); font-size: 34px; line-height: 1; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; margin: 4px 0 16px; border-bottom: 1px solid var(--line); }
+.seg button { min-height: 48px; padding: 8px 4px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--mute); font-weight: 600; font-size: 16px; line-height: 1.2; }
+.seg [aria-pressed=true] { border-color: var(--red); color: var(--ink); }
+.per { margin-bottom: 8px; }
+.per [aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.span { display: flex; align-items: center; justify-content: space-between; margin: 0 0 6px; }
+.span strong { font: 700 22px/1.2 BC, sans-serif; }
+.span button { width: 48px; height: 48px; border: 0; background: none; color: var(--redt); font-size: 32px; line-height: 1; }
+.span button:disabled { opacity: .25; }
+.races .btns { margin-top: 12px; }
+.bulk { margin: 0; padding: 12px 0 0; border: 0; border-top: 2px solid var(--ink); display: grid; gap: 12px; min-width: 0; }
+.bulk legend { float: left; font: 700 22px/1.2 BC, sans-serif; }
+.days { display: flex; flex-wrap: wrap; gap: 8px 16px; clear: both; }
+.day { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
+.day input { width: 24px; height: 24px; margin: 0; accent-color: var(--red); }
+.day small { display: block; color: var(--mute); font-weight: 400; }

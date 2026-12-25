@@ -3,6 +3,12 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.10.0 (25 Aralık 2026)
+
+- Program iki sekme: Antrenman programları ve Yarış programları
+- Antrenman: haftalık ve aylık görünüm; yönetimde haftalık ve aylık toplu giriş
+- Yarışlar: tarih, program ve WhatsApp grubuna katılma düğmesi (yalnızca üyeler görür)
+
 ## 1.9.0 (25 Aralık 2026)
 
 - İndirim kodları Pano'da tek satır; dokununca pencerede açılır
