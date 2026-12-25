@@ -215,7 +215,7 @@ function helpCard() {
     ? html`<p>Paylaş simgesine dokun, "Ana Ekrana Ekle"yi seç ve uygulamayı oradan aç. iPhone'da bildirim ancak böyle gelir.</p>`
     : html`<p>Tek dokunuşla açılır, tam ekran çalışır.</p><button class="btn" ${act("install")}>Ekle</button>`}${close("kur")}</aside>`;
   if (!pushable() || pushOn() || snoozed("bildirim")) return "";
-  return html`<aside class="tip in"><h3>Bildirimlerin kapalı, duyuruları kaçırabilirsin</h3>${Notification.permission === "denied"
+  return html`<aside class="tip in warn"><h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4M4 3l16 18"/></svg>Bildirimlerin kapalı, duyuruları kaçırabilirsin</h3>${Notification.permission === "denied"
     ? html`<p>${PUSH_HOW()}</p>` : html`<p>Duyurular ve koşu hatırlatmaları telefonuna gelsin.</p><button class="btn" ${act("push")}>Bildirimleri aç</button>`}${close("bildirim")}</aside>`;
 }
 // Koşu bitince bildirim gelmese de Pano'da sorulur; ertesi gün sonuna kadar durur. Saatler 18-kosu-sorusu.sql ile aynı.
@@ -232,8 +232,10 @@ const views = {
     const [d, ev, an, inf, ses] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info(), api.sessions(addDays(isoDay(), -1), isoDay())]);
     boardActions(d, S.me.id); bodyActions(); setUnread(an);
     const codes = inf.codes.filter((c) => !c.valid_until || c.valid_until >= isoDay());
+    actions.codes = () => openSheet("İndirim kodları", html`<ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button type="button" class="code" ${act("copyCode", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>`);
+    actions.copyCode = async (c) => { await navigator.clipboard.writeText(c); sheet.querySelectorAll(".code").forEach((b) => { $("small", b).textContent = b.dataset.id === c ? "Kopyalandı ✓" : "Kopyala"; }); };
     const next = ev.find((e) => e.joined && new Date(e.starts_at) > new Date());
-    return html`${askCard(ses, d.runs)}${helpCard()}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<h2>İndirim kodları</h2><ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button class="code" ${act("copy", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>` : ""}${sponsorView(inf.sponsors)}${insta}</section>`;
+    return html`${askCard(ses, d.runs)}${helpCard()}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<button class="next open" ${act("codes")}><strong>İndirim kodları</strong><span>${codes.length} kod, görmek için dokun</span></button>` : ""}${sponsorView(inf.sponsors)}${insta}</section>`;
   },
   async program() {
     const today = isoDay(); let list = await api.sessions(addDays(today, -30), addDays(today, 120));
