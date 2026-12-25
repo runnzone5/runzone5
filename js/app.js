@@ -87,6 +87,42 @@ function boardView(d, own) {
     <section class="in"><h2>Son koşu</h2>${d.runs.length ? html`<ul class="rows">${runRow(d.runs[0])}</ul>${d.runs.length > 1 && html`<button class="link" ${act("runs")}>Önceki koşular</button>`}` : empty(own ? "İlk koşunu ekle, haftalık toplamın burada büyüsün." : "Kayıtlı koşu yok.")}</section>
     <section class="in"><h2>Son 4 hafta</h2><div class="bars small ${gw ? "goal" : ""}">${weeks.map(([m, km]) => html`<div><span>${m === mon ? "Bu hafta" : dayText(m, { day: "numeric", month: "short" })}</span><i><b class="${gw && km >= gw ? "hit" : ""}" style="width:${km / max * 100}%"></b></i><strong>${num(km)} km</strong>${mark(km, m === mon)}</div>`)}</div></section>`;
 }
+// Vücut kitle endeksi: ölçüler yalnızca bu telefonda durur, sunucuya hiç gönderilmez.
+const VKI = [["18,5 altı", 18.5], ["18,5 – 24,9", 25], ["25 – 29,9", 30], ["30 ve üstü", Infinity]]; // Dünya Sağlık Örgütü, 18 yaş ve üstü
+const bodyKey = () => "rz5-vucut-" + S.me.id;
+const bodyList = () => { try { return JSON.parse(store.get(bodyKey())) || []; } catch { return []; } }; // [{ day, cm, kg, bel }], yeniden eskiye
+const vki = (x) => Math.round(x.kg / (x.cm / 100) ** 2 * 10) / 10;
+const bodyCard = () => html`<section class="in"><h2>Vücut kitle endeksi</h2><p class="hint">Yalnızca sen görürsün.</p><button class="btn ghost" ${act("body")}>${bodyList().length ? "Ölçülerimi gör" : "Hesapla"}</button></section>`;
+function bodyActions() {
+  const form = () => {
+    const last = bodyList()[0] || {}, n = (v) => v ? String(v).replace(".", ",") : "";
+    openSheet("Ölçülerim", html`<p class="private">Bu bilgileri senden başkası göremez.</p><div class="two">${field("Boy (cm)", "cm", n(last.cm), html`inputmode="decimal" placeholder="175" autocomplete="off"`)}${field("Kilo (kg)", "kg", n(last.kg), html`inputmode="decimal" placeholder="70,5" autocomplete="off"`)}</div>${field("Bel (cm, isteğe bağlı)", "bel", n(last.bel), html`inputmode="decimal" autocomplete="off"`, "Nefesini verdikten sonra göbeğin hemen üstünden ölç.")}`, {
+      submit: async (v) => {
+        const read = (k, lo, hi, m) => { let x = parseKm(v[k]); if (k === "cm" && x && x < 3) x = Math.round(x * 100); return need(x >= lo && x <= hi ? x : null, m); };
+        const x = { day: isoDay(), cm: read("cm", 120, 230, "Boyunu santimetre olarak yaz, örneğin 175"), kg: read("kg", 30, 250, "Kilonu yaz, örneğin 70,5"), bel: v.bel.trim() ? read("bel", 40, 200, "Bel ölçünü santimetre olarak yaz") : null };
+        try { localStorage.setItem(bodyKey(), JSON.stringify([x, ...bodyList().filter((y) => y.day !== x.day)].slice(0, 100))); }
+        catch { throw new Error("Bu telefonda kaydedilemedi. Gizli sekmedeysen uygulamayı normal aç."); }
+        navigator.storage?.persist?.().catch(() => {});
+        await render(); actions.body();
+      },
+    });
+  };
+  actions.body = () => {
+    const list = bodyList(), x = list[0];
+    if (!x) return actions.bodyNew();
+    const v = vki(x), at = VKI.findIndex(([, to]) => v < to), oran = x.bel && Math.round(x.bel / x.cm * 100) / 100;
+    openSheet("Vücut kitle endeksi", html`<p class="private">Bu bilgileri senden başkası göremez.</p>
+      <p class="price">${num(v)}</p><ul class="vki">${VKI.map(([t], i) => html`<li ${i === at && html`aria-current="true"`}>${t}</li>`)}</ul>
+      <p class="hint">Dünya Sağlık Örgütü'nün yetişkinler için kullandığı aralıklar, 18 yaş altı için geçerli değildir.</p>
+      ${oran ? html`<p><b>Bel/boy oranı: ${new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2 }).format(oran)}</b><br>Genel ölçü, belin boyun yarısından (0,50) az olmasıdır.</p>` : ""}
+      <p>Endeks kasla yağı ayırmaz. Kaslı koşucularda olduğundan yüksek çıkabilir.</p>
+      ${list.length > 1 ? html`<h3>Önceki ölçüler</h3><ul class="rows plain">${list.slice(1, 13).map((y) => html`<li><strong>${num(vki(y))}</strong><span>${dayText(y.day, { day: "numeric", month: "long", year: "numeric" })} · ${num(y.kg)} kg${y.bel ? ` · bel ${num(y.bel)} cm` : ""}</span></li>`)}</ul>` : ""}
+      <p class="hint">Bu bir teşhis değildir. Sağlığınla ilgili sorun için doktoruna danış.</p>
+      <div class="btns"><button type="button" class="btn" ${act("bodyNew")}>Yeni ölçü gir</button><button type="button" class="link" ${act("bodyDel")}>Ölçülerimi sil</button></div>`);
+  };
+  actions.bodyNew = () => store.get(bodyKey() + "-uyari") ? form() : ask("Senden başkası göremez", "Gireceğin boy, kilo ve bel ölçüsünü yalnızca sen görürsün. Yönetici ve antrenörler de göremez. Bilgiler sadece bu telefonda durur, hiçbir yere gönderilmez. Telefon değiştirirsen veya uygulamayı silersen kaybolur.", "Anladım, devam et", () => { store.set(bodyKey() + "-uyari", "1"); form(); });
+  actions.bodyDel = () => ask("Ölçülerimi sil", "Bu telefondaki bütün ölçülerin silinir. Geri alınamaz.", "Sil", async () => { localStorage.removeItem(bodyKey()); localStorage.removeItem(bodyKey() + "-uyari"); await done("Ölçülerin silindi"); });
+}
 function boardActions(d, uid) {
   if (uid === S.me.id) actions.goal = () => {
     const g = (p) => { const y = d.goals.find((z) => z.period === p); return y ? num(+y.km) : ""; };
@@ -147,10 +183,10 @@ function helpCard() {
 const views = {
   async pano() {
     const [d, ev, an, inf] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info()]);
-    boardActions(d, S.me.id); setUnread(an);
+    boardActions(d, S.me.id); bodyActions(); setUnread(an);
     const codes = inf.codes.filter((c) => !c.valid_until || c.valid_until >= isoDay());
     const next = ev.find((e) => e.joined && new Date(e.starts_at) > new Date());
-    return html`${helpCard()}${boardView(d, true)}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<h2>İndirim kodları</h2><ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button class="code" ${act("copy", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>` : ""}${sponsorView(inf.sponsors)}${insta}</section>`;
+    return html`${helpCard()}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<h2>İndirim kodları</h2><ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button class="code" ${act("copy", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>` : ""}${sponsorView(inf.sponsors)}${insta}</section>`;
   },
   async program() {
     const today = isoDay(); let list = await api.sessions(addDays(today, -30), addDays(today, 120));
@@ -437,7 +473,7 @@ const common = {
   phone: () => openSheet("Telefonum", phoneField(S.me.phone, PHONE_WHY), { submit: async (v) => { await api.setPhone(readPhone(v)); S.me = await api.me() || S.me; await done("Telefonun kaydedildi"); } }),
   async copy(v) { await navigator.clipboard.writeText(v); toast("Kopyalandı"); },
   async logout() { if (!api.demo) await unsubscribe().catch(() => {}); await api.signOut(); store.set("rz5-ben", ""); sheet.close(); S.me = null; S.member = null; S.auth = "giris"; await render(); },
-  delMe: () => ask("Hesabını sil", "Koşuların, sürelerin ve hedeflerin silinir. Geri alınamaz. Kayıt formuyla katıldığın etkinliklerin kaydı düzenleyende kalır.", "Hesabımı sil", async () => { await api.delMember(S.me.id); await common.logout(); }),
+  delMe: () => ask("Hesabını sil", "Koşuların, sürelerin ve hedeflerin silinir. Geri alınamaz. Kayıt formuyla katıldığın etkinliklerin kaydı düzenleyende kalır.", "Hesabımı sil", async () => { await api.delMember(S.me.id); try { localStorage.removeItem(bodyKey()); localStorage.removeItem(bodyKey() + "-uyari"); } catch { /* gizli mod */ } await common.logout(); }),
   async asMember() { S.asMember = !S.asMember; pages = {}; if (S.asMember && location.hash.startsWith("#yonetim")) location.hash = "pano"; else await render(); },
   async auth(v) { S.auth = v; await render(); },
   async recheck() { S.me = await api.me(); await render(); if (S.me?.status === "pending") toast("Henüz onaylanmadı"); },
