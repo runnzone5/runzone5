@@ -437,7 +437,7 @@ const common = {
   async copy(v) { await navigator.clipboard.writeText(v); toast("Kopyalandı"); },
   async logout() { if (!api.demo) await unsubscribe().catch(() => {}); await api.signOut(); store.set("rz5-ben", ""); sheet.close(); S.me = null; S.member = null; S.auth = "giris"; await render(); },
   delMe: () => ask("Hesabını sil", "Koşuların, sürelerin ve hedeflerin silinir. Geri alınamaz. Kayıt formuyla katıldığın etkinliklerin kaydı düzenleyende kalır.", "Hesabımı sil", async () => { await api.delMember(S.me.id); await common.logout(); }),
-  async asMember() { S.asMember = !S.asMember; if (S.asMember && location.hash.startsWith("#yonetim")) location.hash = "pano"; else await render(); },
+  async asMember() { S.asMember = !S.asMember; pages = {}; if (S.asMember && location.hash.startsWith("#yonetim")) location.hash = "pano"; else await render(); },
   async auth(v) { S.auth = v; await render(); },
   async recheck() { S.me = await api.me(); await render(); if (S.me?.status === "pending") toast("Henüz onaylanmadı"); },
 };
@@ -475,8 +475,29 @@ async function submitAuth(f) {
 // Çizim -----------------------------------------------------------------------
 const TABS = [["pano", "Pano", "M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z"], ["program", "Program", "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4"], ["etkinlikler", "Etkinlikler", "M6 21V4M6 4h12l-3 4 3 4H6"], ["duyurular", "Duyurular", "M4 10v4h3l7 5V5L7 10zM17.5 9a4 4 0 0 1 0 6"]];
 const ADM = ["yonetim", "Yönetim", "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"];
+const route = () => {
+  let r = location.hash.slice(1); if (!Object.hasOwn(views, r) || (r.startsWith("yonetim") && !sections().length)) r = "pano";
+  return r.startsWith("yonetim") && !sections().some(([k]) => k === r) ? sections()[0][0] : r;
+};
+// shown: ekrandaki sayfanın düğmeleri. pages: açılmış sayfaların son hali, sekme değişince hemen gösterilir.
+let shown = {}, pages = {}, page = {};
+function paint(r, body, acts) {
+  shown = acts; body = String(body);
+  const tabs = sections().length ? [...TABS, ADM] : TABS, sx = $(".sub")?.scrollLeft || 0;
+  const top = String(html`${api.demo && html`<div class="demo"><span>Demo: örnek veriler, yenileyince sıfırlanır</span><button ${act("asMember")}>${S.asMember ? "Admin ol" : "Üye gözüyle bak"}</button></div>`}
+    <header class="top"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><button class="me" ${act("profile")} aria-label="Profil ve ayarlar">${S.me.full_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("")}</button></div></header>`);
+  const nav = String(html`<nav class="tabs" aria-label="Ana menü">${tabs.map(([k, n, p]) => html`<a href="#${k}" ${(k === "yonetim" ? r.startsWith(k) : r === k) ? html`aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}${k === "duyurular" && S.unread && html`<i class="dot" aria-label="okunmamış"></i>`}</a>`)}</nav>`);
+  const same = page.r === r && page.top === top && $(".tabs");
+  if (same && page.body === body && page.nav === nav) return;
+  if (same) { if (page.body !== body) $("main").innerHTML = body; if (page.nav !== nav) $(".tabs").outerHTML = nav; }
+  else app.innerHTML = `${top}<main class="${r}${S.slide ? S.slide > 0 ? " from-right" : " from-left" : ""}">${body}</main>${nav}`;
+  page = { r, top, nav, body }; S.slide = 0;
+  const sub = $(".sub"); if (sub) { sub.scrollLeft = sx; const c = $("[aria-current]", sub); if (c.offsetLeft + c.offsetWidth > sub.scrollLeft + sub.clientWidth || c.offsetLeft < sub.scrollLeft) sub.scrollLeft = c.offsetLeft - 16; }
+  filter();
+}
 async function render() {
   const t = ++token;
+  if (!S.me) pages = {};
   if (!S.me) { actions = {}; if (S.auth === "yeni") S.auth = "giris"; app.innerHTML = authView(); return; }
   if (S.me.status === "pending") {
     actions = {}; let inf = { about: "", sponsors: [] };
@@ -492,32 +513,34 @@ async function render() {
   }
   if (!api.demo) store.set("rz5-ben", JSON.stringify({ name: S.me.full_name, phone: fmtPhone(S.me.phone), email: S.me.email })); // kayit.html formu dolu gelsin
   if (S.me.must_change_password) { actions = {}; S.auth = "yeni"; app.innerHTML = authView(); return; }
-  let r = location.hash.slice(1); if (!Object.hasOwn(views, r) || (r.startsWith("yonetim") && !sections().length)) r = "pano";
-  if (r.startsWith("yonetim") && !sections().some(([k]) => k === r)) r = sections()[0][0];
-  if (r !== "yonetim-uyeler") S.member = null;
-  const old = actions; actions = {}; let body;
+  const r = route(); if (r !== "yonetim-uyeler") S.member = null;
+  actions = {}; let body;
   try { body = await views[r](); } catch (x) { console.error(x); body = html`<section class="in">${empty(x.message)}<button class="btn" ${act("retry")}>Tekrar dene</button></section>`; actions.retry = render; }
-  if (t !== token) { if (!Object.keys(actions).length) actions = old; return; }
-  const tabs = sections().length ? [...TABS, ADM] : TABS, sx = $(".sub")?.scrollLeft || 0;
-  app.innerHTML = html`${api.demo && html`<div class="demo"><span>Demo: örnek veriler, yenileyince sıfırlanır</span><button ${act("asMember")}>${S.asMember ? "Admin ol" : "Üye gözüyle bak"}</button></div>`}
-    <header class="top"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><button class="me" ${act("profile")} aria-label="Profil ve ayarlar">${S.me.full_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("")}</button></div></header>
-    <main class="${r}${S.slide ? S.slide > 0 ? " from-right" : " from-left" : ""}">${body}</main>
-    <nav class="tabs" aria-label="Ana menü">${tabs.map(([k, n, p]) => html`<a href="#${k}" ${(k === "yonetim" ? r.startsWith(k) : r === k) ? html`aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}${k === "duyurular" && S.unread && html`<i class="dot" aria-label="okunmamış"></i>`}</a>`)}</nav>`;
-  S.slide = 0;
-  const sub = $(".sub"); if (sub) { sub.scrollLeft = sx; const c = $("[aria-current]", sub); if (c.offsetLeft + c.offsetWidth > sub.scrollLeft + sub.clientWidth || c.offsetLeft < sub.scrollLeft) sub.scrollLeft = c.offsetLeft - 16; }
-  filter();
+  // Parmak ekrandayken sayfayı değiştirmek kaydırmayı yarıda keser; bırakmasını bekle.
+  for (let i = 0; drag && i < 60 && t === token; i++) await new Promise((ok) => setTimeout(ok, 50));
+  if (t !== token) return;
+  if (!S.member) pages[r] = { body, acts: actions };
+  paint(r, body, actions);
+}
+// Sekme değişince beklemeden geç: varsa sayfanın son hali görünür, yenisi arkadan gelir.
+async function go() {
+  if (S.me?.status === "active" && !S.me.must_change_password) {
+    const r = route(), c = pages[r]; if (r !== "yonetim-uyeler") S.member = null;
+    paint(r, c?.body ?? html`<section class="in">${empty("Yükleniyor…")}</section>`, c?.acts || {}); scrollTo(0, 0);
+  }
+  await render();
 }
 const filter = () => { const q = S.q.trim().toLocaleLowerCase("tr"); document.querySelectorAll("#mlist li").forEach((l) => { l.hidden = !l.dataset.s.includes(q); }); };
 
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
-  const f = actions[b.dataset.act] || common[b.dataset.act]; if (!f) return;
+  const f = actions[b.dataset.act] || shown[b.dataset.act] || common[b.dataset.act]; if (!f) return;
   b.disabled = true;
   try { await f(b.dataset.id); } catch (x) { console.error(x); toast(x.message, true); } finally { b.disabled = false; }
 });
 document.addEventListener("submit", (e) => { if (e.target.id === "auth") { e.preventDefault(); submitAuth(e.target); } });
 document.addEventListener("input", (e) => { if (e.target.id === "q") { S.q = e.target.value; filter(); } });
-addEventListener("hashchange", () => { if (sheet.open) sheet.close(); render().then(() => scrollTo(0, 0)); });
+addEventListener("hashchange", () => { if (sheet.open) sheet.close(); go(); });
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.install = e; });
 // Sağa sola kaydırınca alttaki sekmeler arasında geçer. Ekran kenarı telefonun geri hareketine bırakılır.
 let drag = null;
@@ -526,19 +549,19 @@ const neighbor = (dir) => { const a = [...document.querySelectorAll(".tabs a")];
 document.addEventListener("touchstart", (e) => {
   if (drag?.on) dragMain(0);
   const t = e.touches[0]; drag = null;
-  if (e.touches.length > 1 || sheet.open || !$(".tabs") || !e.target.closest("main") || e.target.closest("input, select, textarea, .sub") || t.clientX < 24 || t.clientX > innerWidth - 24) return;
+  if (e.touches.length > 1 || sheet.open || !$(".tabs") || e.target.closest("header, .tabs, input, select, textarea, .sub") || t.clientX < 24 || t.clientX > innerWidth - 24) return;
   drag = { x: t.clientX, y: t.clientY, at: e.timeStamp, dx: 0, on: false };
 }, { passive: true });
 document.addEventListener("touchmove", (e) => {
   if (!drag) return;
   const t = e.touches[0], dx = t.clientX - drag.x, dy = t.clientY - drag.y;
-  if (!drag.on) { if (Math.hypot(dx, dy) < 10) return; if (e.touches.length > 1 || Math.abs(dx) < Math.abs(dy) * 1.5) { drag = null; return; } drag.on = true; }
+  if (!drag.on) { if (Math.hypot(dx, dy) < 10) return; if (e.touches.length > 1 || Math.abs(dx) < Math.abs(dy)) { drag = null; return; } drag.on = true; }
   drag.dx = dx; dragMain(neighbor(dx < 0 ? 1 : -1) ? dx : dx / 4, true);
 }, { passive: true });
 document.addEventListener("touchend", (e) => {
   const d = drag; drag = null; if (!d?.on) return;
   const dir = d.dx < 0 ? 1 : -1, len = Math.abs(d.dx), to = neighbor(dir);
-  if (!to || len < 80 && (len < 35 || len / (e.timeStamp - d.at) < 0.4)) return dragMain(0);
+  if (!to || len < 60 && (len < 30 || len / (e.timeStamp - d.at) < 0.4)) return dragMain(0);
   dragMain(-dir * innerWidth); S.slide = dir; location.hash = to.getAttribute("href");
 }, { passive: true });
 document.addEventListener("touchcancel", () => { if (drag?.on) dragMain(0); drag = null; }, { passive: true });
