@@ -3,6 +3,12 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.11.0 (25 Aralık 2026)
+
+- Yarışlar aylara göre: indirim kodu, kayıt linki, servis, konaklama, gezi gibi bilgiler ve WhatsApp grubu
+- Yönetim: yarış formu bu alanlara göre yenilendi
+- Etkinliklerde WhatsApp grubu düğmesi ve "Kayıt yakında" seçeneği; saati belli olmayan etkinlikte yalnızca gün yazar
+
 ## 1.10.0 (25 Aralık 2026)
 
 - Program iki sekme: Antrenman programları ve Yarış programları

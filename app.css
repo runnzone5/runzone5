@@ -189,3 +189,13 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .day { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
 .day input { width: 24px; height: 24px; margin: 0; accent-color: var(--red); }
 .day small { display: block; color: var(--mute); font-weight: 400; }
+.info { margin: 6px 0 0; padding: 0; list-style: none; }
+.prog .info li { display: flex; gap: 12px; padding: 7px 0; border: 0; }
+.info i { flex: none; width: 24px; font-style: normal; text-align: center; }
+.info div { min-width: 0; overflow-wrap: anywhere; }
+.info b { display: block; color: var(--mute); font-size: 14px; font-weight: 600; line-height: 1.3; }
+.info a { color: inherit; }
+.kod { margin-top: 4px; min-height: 44px; padding: 4px 14px; border: 2px dashed var(--red); border-radius: 6px; background: none; font: 700 20px/1.2 BC, sans-serif; }
+.kod small { margin-inline-start: 10px; font: 14px B, sans-serif; }
+.ay { margin: 24px 0 8px; color: var(--redt); font: 700 20px/1.2 BC, sans-serif; text-transform: uppercase; }
+.wa { margin-top: 10px; }
