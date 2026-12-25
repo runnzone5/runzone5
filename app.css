@@ -213,3 +213,7 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .layout .day { flex: 1; min-width: 0; }
 .layout button { width: 48px; height: 48px; border: 2px solid var(--line); border-radius: 6px; background: none; font-size: 22px; font-weight: 700; }
 .layout li:first-child [data-act=layUp], .layout li:last-child [data-act=layDown] { opacity: .25; }
+.gonderi { margin: 10px 0 14px; padding: 16px 18px; border: 2px solid var(--line); border-radius: 8px; }
+.gonderi h2 { margin: 0 0 10px; }
+.gonderi .body { margin: 0; overflow-wrap: anywhere; }
+.check:has(:disabled) { opacity: .45; }
