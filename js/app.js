@@ -92,7 +92,12 @@ const VKI = [["18,5 altı", 18.5], ["18,5 – 24,9", 25], ["25 – 29,9", 30], [
 const bodyKey = () => "rz5-vucut-" + S.me.id;
 const bodyList = () => { try { return JSON.parse(store.get(bodyKey())) || []; } catch { return []; } }; // [{ day, cm, kg, bel }], yeniden eskiye
 const vki = (x) => Math.round(x.kg / (x.cm / 100) ** 2 * 10) / 10;
-const bodyCard = () => html`<section class="in"><h2>Vücut kitle endeksi</h2><p class="hint">Yalnızca sen görürsün.</p><button class="btn ghost" ${act("body")}>${bodyList().length ? "Ölçülerimi gör" : "Hesapla"}</button></section>`;
+const vkiBar = (x) => { const at = VKI.findIndex(([, to]) => vki(x) < to); return html`<p class="price">${num(vki(x))}</p><ul class="vki">${VKI.map(([t], i) => html`<li ${i === at && html`aria-current="true"`}>${t}</li>`)}</ul>`; };
+const belBoy = (x) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x.bel / x.cm);
+const bodyCard = () => {
+  const x = bodyList()[0];
+  return html`<section class="in"><h2>Vücut kitle endeksi</h2><p class="hint">Yalnızca sen görürsün.</p>${x ? html`${vkiBar(x)}<p class="meta">${dayText(x.day)} · ${num(x.kg)} kg${x.bel ? ` · Bel/boy oranı ${belBoy(x)}` : ""}</p><div class="btns"><button class="btn ghost" ${act("bodyNew")}>Yeni ölçü gir</button><button class="link" ${act("body")}>Ayrıntılar</button></div>` : html`<button class="btn ghost" ${act("bodyNew")}>Hesapla</button>`}</section>`;
+};
 function bodyActions() {
   const form = () => {
     const last = bodyList()[0] || {}, n = (v) => v ? String(v).replace(".", ",") : "";
@@ -103,18 +108,16 @@ function bodyActions() {
         try { localStorage.setItem(bodyKey(), JSON.stringify([x, ...bodyList().filter((y) => y.day !== x.day)].slice(0, 100))); }
         catch { throw new Error("Bu telefonda kaydedilemedi. Gizli sekmedeysen uygulamayı normal aç."); }
         navigator.storage?.persist?.().catch(() => {});
-        await render(); actions.body();
+        await done("Ölçün kaydedildi");
       },
     });
   };
   actions.body = () => {
     const list = bodyList(), x = list[0];
-    if (!x) return actions.bodyNew();
-    const v = vki(x), at = VKI.findIndex(([, to]) => v < to), oran = x.bel && Math.round(x.bel / x.cm * 100) / 100;
     openSheet("Vücut kitle endeksi", html`<p class="private">Bu bilgileri senden başkası göremez.</p>
-      <p class="price">${num(v)}</p><ul class="vki">${VKI.map(([t], i) => html`<li ${i === at && html`aria-current="true"`}>${t}</li>`)}</ul>
+      ${vkiBar(x)}
       <p class="hint">Dünya Sağlık Örgütü'nün yetişkinler için kullandığı aralıklar, 18 yaş altı için geçerli değildir.</p>
-      ${oran ? html`<p><b>Bel/boy oranı: ${new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2 }).format(oran)}</b><br>Genel ölçü, belin boyun yarısından (0,50) az olmasıdır.</p>` : ""}
+      ${x.bel ? html`<p><b>Bel/boy oranı: ${belBoy(x)}</b><br>Genel ölçü, belin boyun yarısından (0,50) az olmasıdır.</p>` : ""}
       <p>Endeks kasla yağı ayırmaz. Kaslı koşucularda olduğundan yüksek çıkabilir.</p>
       ${list.length > 1 ? html`<h3>Önceki ölçüler</h3><ul class="rows plain">${list.slice(1, 13).map((y) => html`<li><strong>${num(vki(y))}</strong><span>${dayText(y.day, { day: "numeric", month: "long", year: "numeric" })} · ${num(y.kg)} kg${y.bel ? ` · bel ${num(y.bel)} cm` : ""}</span></li>`)}</ul>` : ""}
       <p class="hint">Bu bir teşhis değildir. Sağlığınla ilgili sorun için doktoruna danış.</p>
