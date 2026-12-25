@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
 
     // deno-lint-ignore no-explicit-any
     const admins = subs.data.filter((s: any) => s.profiles.role === "admin" || s.profiles.perms.includes("uyeler"));
-    const jobs = due.data.map((a) => ({ to: subs.data, msg: { id: a.id, title: a.title, body: a.body.slice(0, 180), page: "duyurular" } }));
+    const jobs: { to: typeof subs.data; msg: Record<string, unknown>; ttl?: number }[] = due.data.map((a) => ({ to: subs.data, msg: { id: a.id, title: "Duyuru", body: [a.title, a.body].filter(Boolean).join("\n").slice(0, 220), page: "duyurular" } }));
     if (fresh.data.length) {
       const names = fresh.data.map((p) => p.full_name).join(", ").slice(0, 150);
       jobs.push({ to: admins, msg: { id: "uye-" + Date.now(), title: "Yeni üyelik başvurusu", body: `${names} onayını bekliyor`, page: "yonetim" } });
@@ -91,15 +91,24 @@ Deno.serve(async (req) => {
       jobs.push({ to: subs.data.filter((s) => s.user_id === r.user_id), msg: { id: "odeme-" + r.id, title: "Kaydın kesinleşti", body: `${r.events.title}: ödemen onaylandı, görüşmek üzere!`, page: "etkinlikler" } });
     }
 
+    // Hatırlatmalar: program koşu günü, etkinlik bir gün önce (saatleri 15-hatirlatma.sql belirler)
+    const rem = await db.rpc("claim_reminders");
+    if (rem.error) throw rem.error;
+    // deno-lint-ignore no-explicit-any
+    for (const r of rem.data as any[]) {
+      const ids = new Set(r.users);
+      jobs.push({ to: subs.data.filter((s) => ids.has(s.user_id)), ttl: 36000, msg: { id: `${r.kind}-${r.id}-${r.day}`, title: r.kind === "program" ? "Program" : "Etkinlik", body: `${r.title}\n${r.body}`, page: r.kind === "program" ? "program" : "etkinlikler" } });
+    }
+
     let sent = 0, failed = 0;
-    for (const { to, msg } of jobs) {
+    for (const { to, msg, ttl } of jobs) {
       const payload = JSON.stringify(msg);
       for (let i = 0; i < to.length; i += 50) {
         await Promise.all(to.slice(i, i + 50).map(async (s) => {
           try {
             const r = webpush.generateRequestDetails(
               { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload,
-              { vapidDetails, TTL: 86400, urgency: "high" });
+              { vapidDetails, TTL: ttl ?? 86400, urgency: "high" });
             const headers = { ...r.headers } as Record<string, string>;
             delete headers["Content-Length"];
             const res = await fetch(r.endpoint, { method: "POST", headers, body: r.body, signal: AbortSignal.timeout(10000) });
@@ -113,7 +122,7 @@ Deno.serve(async (req) => {
         }));
       }
     }
-    return reply({ announcements: due.data.length, sent, failed });
+    return reply({ announcements: due.data.length, reminders: rem.data.length, sent, failed });
   } catch (e) {
     console.error(e);
     return reply({ error: "Bildirim gönderilemedi" }, 500);
