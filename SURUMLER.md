@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.12.0 (25 Aralık 2026)
+
+- Misafir sayfasında haftalık antrenman günleri, saatleri ve adresleri; Yönetim > Tanıtım'dan değiştirilir
+
 ## 1.11.0 (25 Aralık 2026)
 
 - Yarışlar aylara göre: indirim kodu, kayıt linki, servis, konaklama, gezi gibi bilgiler ve WhatsApp grubu
