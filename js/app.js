@@ -162,6 +162,18 @@ function boardActions(d, uid) {
       submit: async (v) => { await api.saveRun({ id: r?.id, user_id: uid, km: need(parseKm(v.km), "Mesafeyi sayı olarak yaz, örneğin 8,5"), day: need(v.day, "Günü seç"), note: v.note.trim() }); await done("Koşu kaydedildi"); },
     });
   };
+  // "Koşuya katıldın mı?" bildirimine dokununca açılır.
+  if (uid === S.me.id) {
+    actions.askRun = (day) => {
+      const old = d.runs.filter((x) => x.day === day);
+      if (old.length) return toast(`Bu koşun kayıtlı: ${num(sum(old, day, day))} km`);
+      openSheet("Koşuya katıldın mı?", html`<p>${dayText(day, { day: "numeric", month: "long", weekday: "long" })}</p><div class="chips">${[5, 6, 8, 10, 12, 15, 18, 21].map((k) => html`<button type="button" ${act("quickKm", k)}>${k} km</button>`)}</div>${field("Kaç km koştun?", "km", "", html`inputmode="decimal" placeholder="8,5"`)}`, {
+        extra: html`<button type="button" class="btn ghost" data-close>Katılmadım</button>`,
+        submit: async (v) => { await api.saveRun({ user_id: uid, km: need(parseKm(v.km), "Mesafeyi sayı olarak yaz, örneğin 8,5"), day, note: "" }); await done("Koşun kaydedildi, eline sağlık!"); },
+      });
+    };
+    actions.quickKm = (k) => { $("[name=km]", sheet).value = k; };
+  }
   actions.delRun = async (id) => { await api.delRun(+id); await done("Koşu silindi"); };
   actions.best = (k) => {
     const b = d.bests.find((x) => x.distance === k);
@@ -578,6 +590,7 @@ async function render() {
   if (t !== token) return;
   if (!S.member) pages[r] = { body, acts: actions };
   paint(r, body, actions);
+  if (S.ask && r === "pano" && actions.askRun) { const day = S.ask; S.ask = null; if (day <= isoDay() && day >= addDays(isoDay(), -7)) actions.askRun(day); }
 }
 // Sekme değişince beklemeden geç: varsa sayfanın son hali görünür, yenisi arkadan gelir.
 async function go() {
@@ -628,7 +641,9 @@ document.addEventListener("visibilitychange", async () => {
   if (!S.me || api.demo || sheet.open || Date.now() - hiddenAt < 3e4) return;
   try { S.me = await api.me(); await render(); } catch { /* çevrimdışı: eldeki ekran kalsın */ }
 });
+const ASK = /^#?kosu-(\d{4}-\d\d-\d\d)$/;
 async function openPage(p) {
+  const ask = ASK.exec(p); if (ask) { S.ask = ask[1]; p = "pano"; }
   if (S.me && S.me.status !== "active") { try { S.me = await api.me(); } catch (x) { console.error(x); } }
   if (location.hash === "#" + p) await render(); else location.hash = p;
 }
@@ -642,6 +657,7 @@ function refresh() { if (S.stale && !sheet.open && S.me) { S.stale = false; loca
 function syncPush() { if (!api.demo && ["active", "pending"].includes(S.me?.status) && pushable() && Notification.permission === "granted" && store.get("rz5-push") !== "off") subscribe().catch(console.error); }
 
 (async () => {
+  const ask = ASK.exec(location.hash); if (ask) { S.ask = ask[1]; history.replaceState(null, "", "#pano"); }
   const live = CFG.SUPABASE_URL && CFG.SUPABASE_KEY;
   try {
     if (live && "serviceWorker" in navigator) {
@@ -649,7 +665,7 @@ function syncPush() { if (!api.demo && ["active", "pending"].includes(S.me?.stat
       navigator.serviceWorker.register("sw.js").then((r) => document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update().catch(() => {}); }), console.error);
       navigator.serviceWorker.addEventListener("controllerchange", () => { if (old) { S.stale = true; refresh(); } });
       setInterval(refresh, 5000);
-      navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim", "pano", "program", "etkinlikler", "yonetim-etkinlikler"].includes(e.data)) { openPage(e.data); } });
+      navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim", "pano", "program", "etkinlikler", "yonetim-etkinlikler"].includes(e.data) || ASK.test(e.data)) { openPage(e.data); } });
     }
     api = await (await import(live ? "./api.js" : "./demo.js")).create();
     S.me = await api.me(); await render(); syncPush();
