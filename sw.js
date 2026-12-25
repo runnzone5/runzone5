@@ -1,4 +1,4 @@
-const CACHE = "rz5-1.12.0";
+const CACHE = "rz5-1.13.0";
 const FILES = ["./", "index.html", "app.css", "config.js", "js/app.js", "js/api.js", "js/demo.js", "js/util.js", "js/kayit.js", "kayit.html", "vendor/supabase.js", "manifest.webmanifest", "icons/logo-192.png", "icons/logo.png", "icons/logo-koyu.png"];
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" }))))); });
 self.addEventListener("activate", (e) => e.waitUntil(

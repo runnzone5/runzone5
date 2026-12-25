@@ -199,15 +199,17 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .kod small { margin-inline-start: 10px; font: 14px B, sans-serif; }
 .ay { margin: 24px 0 8px; color: var(--redt); font: 700 20px/1.2 BC, sans-serif; text-transform: uppercase; }
 .wa { margin-top: 10px; }
-.train { margin: 0 0 18px; padding: 14px 16px; border-radius: 6px; background: var(--soft); }
-.train h3 { margin: 0 0 4px; font: 700 24px/1.2 BC, sans-serif; }
-.train ul { margin: 0; padding: 0; list-style: none; }
-.train li { display: grid; grid-template-columns: auto 1fr; gap: 0 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.train li:first-child { border-top: 0; }
-.train li b { color: var(--redt); font-variant-numeric: tabular-nums; }
-.train li span { grid-column: 1 / -1; overflow-wrap: anywhere; }
-.train .body { margin: 4px 0 0; color: var(--mute); font-size: 15px; }
+.train { width: 100%; border-collapse: collapse; }
+.train th, .train td { padding: 12px 10px 12px 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.train thead th { padding: 6px 10px 6px 0; border-bottom: 2px solid var(--ink); color: var(--mute); font-size: 14px; font-weight: 600; }
+.train tbody th { color: var(--ink); font-size: 17px; font-weight: 700; overflow-wrap: normal; }
+.train td:nth-child(2) { color: var(--redt); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .gunler { display: grid; gap: 16px; }
 .gun { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding-top: 12px; border-top: 2px solid var(--line); }
 .gun > :last-child { grid-column: 1 / -1; }
 .train a { color: inherit; }
+.layout { margin: 0; padding: 0; list-style: none; }
+.layout li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.layout .day { flex: 1; min-width: 0; }
+.layout button { width: 48px; height: 48px; border: 2px solid var(--line); border-radius: 6px; background: none; font-size: 22px; font-weight: 700; }
+.layout li:first-child [data-act=layUp], .layout li:last-child [data-act=layDown] { opacity: .25; }
