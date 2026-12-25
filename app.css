@@ -165,3 +165,11 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .durum[open] summary::after { content: "–"; }
 .durum p { margin: 10px 0 0; }
 .tip p + .link { margin-inline-start: 0; }
+.tip.warn { background: #ffc92e; color: #17181c; }
+.warn h3 { display: flex; gap: 10px; align-items: flex-start; }
+.warn svg { flex: none; width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.warn .btn { background: #17181c; border-color: #17181c; color: #fff; }
+.warn .link { color: #17181c; text-decoration: underline; }
+.next.open { position: relative; width: 100%; margin: 26px 0; padding-right: 44px; border: 0; text-align: start; font: inherit; }
+.next.open strong { font: 700 24px/1.2 BC, sans-serif; }
+.next.open::after { content: "›"; position: absolute; right: 18px; top: 50%; transform: translateY(-54%); color: var(--redt); font-size: 34px; line-height: 1; }
