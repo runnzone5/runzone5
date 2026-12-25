@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.5.0 (25 Aralık 2026)
+
+- Pano: vücut kitle endeksi ve bel/boy oranı. Ölçüler yalnızca üyenin telefonunda durur, sunucuya gönderilmez
+
 ## 1.4.0 (25 Aralık 2026)
 
 - Etkinlikte yeni katılım şekli: "Başka sayfada kayıt". "Kayıt ol" düğmesi verilen adresi açar

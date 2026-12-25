@@ -153,3 +153,7 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .lane summary { display: flex; align-items: center; justify-content: space-between; min-height: 50px; font: 700 21px/1.1 BC, sans-serif; }
 .lane .body { padding-bottom: 14px; }
 .body a { color: inherit; }
+.private { padding: 10px 12px; border-radius: 6px; background: var(--soft); font-weight: 600; }
+.vki { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 14px; text-align: center; }
+.vki li { padding: 8px 2px; border-top: 6px solid var(--line); color: var(--mute); }
+.vki [aria-current] { border-color: var(--red); color: var(--ink); font-weight: 700; }
