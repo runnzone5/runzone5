@@ -4,11 +4,11 @@ export async function create() {
   const today = isoDay(), mon = monday(); let n = 100; const id = () => ++n;
   const people = [["Deniz Örnek", "admin", "active", "Hızlı"], ["Ada Örnek", "member", "active", "Hızlı"], ["Bora Örnek", "member", "active", "Başlangıç"], ["Ceren Örnek", "member", "active", "Başlangıç"], ["Emre Örnek", "member", "frozen", ""], ["Selin Örnek", "member", "pending", ""]]
     .map(([full_name, role, status, group_name], i) => ({ id: "u" + i, title: i === 1 ? "Antrenör" : null, perms: i === 1 ? ["program", "hedefler"] : [], full_name, role, status, group_name, email: `uye${i}@example.com`, phone: i ? `+90500000000${i}` : null, created_at: fromInput(addDays(today, -i * 9) + "T10:00") }));
-  const S = (d, start_time, title, detail, place, group_name = null) => ({ id: id(), day: d, start_time, title, detail, place, group_name });
+  const S = (d, start_time, title, detail, place, group_name = null, plan = null) => ({ id: id(), day: d, start_time, title, detail, place, group_name, plan });
   const week = (m) => [
     S(addDays(m, 1), "19:30", "İnterval 6 x 800 m", "2 km ısınma, 6 tekrar, aralarda 400 m yavaş koşu.", "Stadyum girişi", "Hızlı"),
-    S(addDays(m, 1), "19:30", "Koş-yürü 5 km", "4 dk koşu, 1 dk yürüyüş.", "Stadyum girişi", "Başlangıç"),
-    S(addDays(m, 3), "19:30", "Rahat koşu 8 km", "Konuşabileceğin tempoda.", "Sahil parkuru"),
+    S(addDays(m, 1), "19:30", "Salı Koşusu", "", "Stadyum girişi", null, { type: "tempo", items: ["6K, 5:15 pace", "6K, 6:30 pace", "5K, 7:00 pace", "Yürü-koş"] }),
+    S(addDays(m, 3), "19:30", "Perşembe İntervali", "", "Stadyum", null, { type: "kulvar", items: ["2 km ısınma\n8 x 400 m, 1:25\nAralarda 200 m yavaş\n1 km soğuma", "2 km ısınma\n6 x 400 m, 1:45", "1 km ısınma\n5 x 400 m, 2:00", ""] }),
     S(addDays(m, 6), "08:00", "Uzun koşu 16 km", "Su ve jel almayı unutma. 10 km sonrası serbest dönüş var.", "Orman girişi")];
   const db = {
     sessions: [...week(addDays(mon, -7)), ...week(mon), ...week(addDays(mon, 7))],
