@@ -208,6 +208,23 @@ const pushOn = () => pushable() && Notification.permission === "granted" && stor
 const PUSH_HOW = () => ios ? "iPhone'da: Ayarlar > Bildirimler > RunZone5 > Bildirimlere İzin Ver."
   : standalone() ? "Android'de: Ana ekrandaki RunZone5 simgesine basılı tut > Uygulama bilgisi > Bildirimler > Aç."
     : "Tarayıcıda: Adres çubuğunun solundaki simgeye dokun > İzinler > Bildirimler > İzin ver.";
+// Program: antrenman (haftalık / aylık) ve yarış sekmeleri
+const progTabs = () => { actions.progTab = async (t) => { S.prog = t; await render(); }; return html`<div class="seg">${[["antrenman", "Antrenman programları"], ["yaris", "Yarış programları"]].map(([k, t]) => html`<button ${act("progTab", k)} aria-pressed="${String((S.prog || "antrenman") === k)}">${t}</button>`)}</div>`; };
+const monthStart = (day, n = 0) => { const d = new Date(day.slice(0, 8) + "01T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
+const span = (kind, from) => kind === "month" ? [from, addDays(monthStart(from, 1), -1)] : [from, addDays(from, 6)];
+const spanText = (kind, from) => {
+  if (kind === "month") return dayText(from, { month: "long", year: "numeric" });
+  const to = addDays(from, 6); return from.slice(0, 7) === to.slice(0, 7) ? `${+from.slice(8)} – ${dayText(to)}` : `${dayText(from)} – ${dayText(to)}`;
+};
+const waUrl = (v) => { const u = readUrl(v); if (u && !/^https:\/\/(chat\.whatsapp\.com|(www\.)?whatsapp\.com|wa\.me)\/\S+$/.test(u)) throw new Error("WhatsApp grubunun davet bağlantısını yapıştır, https://chat.whatsapp.com/ ile başlar"); return u; };
+const raceItem = (r, edit) => {
+  const left = Math.round((new Date(r.day) - new Date(isoDay())) / 864e5);
+  return html`<li>${dateHead(r.day)}<h2>${r.name}</h2><p class="meta">${[r.place, left > 0 && `${left} gün kaldı`].filter(Boolean).join(" · ")}</p>${r.program ? html`<details class="plan"><summary><span class="more">Yarış programı</span></summary><p class="body">${linked(r.program)}</p></details>` : html`<p class="hint">Program yakında eklenecek.</p>`}${(r.wa_url || r.url) && html`<div class="btns">${r.wa_url && html`<a class="btn" href="${r.wa_url}" target="_blank" rel="noopener">WhatsApp grubuna katıl</a>`}${r.url && html`<a class="btn ghost" href="${r.url}" target="_blank" rel="noopener">Yarışın sitesi</a>`}</div>`}${edit && html`<button class="link" ${act("race", r.id)}>Düzenle</button>`}</li>`;
+};
+function raceList(list, edit) {
+  const next = list.filter((r) => r.day >= isoDay()), past = list.filter((r) => r.day < isoDay()).reverse();
+  return html`${next.length ? html`<ul class="prog races">${next.map((r) => raceItem(r, edit))}</ul>` : empty("Yaklaşan yarış yok. Eklenince burada görünecek.")}${past.length ? html`<details class="past"><summary>Geçmiş yarışlar</summary><ul class="prog races">${past.map((r) => raceItem(r, edit))}</ul></details>` : ""}`;
+}
 function helpCard() {
   if (api.demo) return "";
   const close = (k) => html`<button class="link" ${act("hideHelp", k)}>Sonra</button>`;
@@ -238,10 +255,18 @@ const views = {
     return html`${askCard(ses, d.runs)}${helpCard()}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<button class="next open" ${act("codes")}><strong>İndirim kodları</strong><span>${codes.length} kod, görmek için dokun</span></button>` : ""}${sponsorView(inf.sponsors)}${insta}</section>`;
   },
   async program() {
-    const today = isoDay(); let list = await api.sessions(addDays(today, -30), addDays(today, 120));
+    if (S.prog === "yaris") return html`<section class="in"><h1>Program</h1>${progTabs()}${raceList(await api.races())}</section>`;
+    const today = isoDay(), kind = S.per || "week"; let list = await api.sessions(addDays(monthStart(today, -1), -6), addDays(today, 130));
     if (!can("program") || S.me.role === "admin") list = list.filter((s) => !s.group_name || s.group_name === S.me.group_name);
-    const next = list.filter((s) => s.day >= today);
-    return html`<section class="in"><h1>Program</h1>${next.length ? html`<ul class="prog">${next.map((s, i) => sessionItem(s, false, !i))}</ul>` : empty("Yeni program girilince burada görünecek.")}${pastSessions(list.filter((s) => s.day < today))}</section>`;
+    const start = (d) => kind === "month" ? monthStart(d) : monday(d), move = (from, n) => kind === "month" ? monthStart(from, n) : addDays(from, 7 * n);
+    const from = start(S.at || list.find((s) => s.day >= today)?.day || today), [a, b] = span(kind, from), here = list.filter((s) => s.day >= a && s.day <= b), next = here.filter((s) => s.day >= today);
+    actions.per = async (k) => { S.per = k; S.at = null; await render(); };
+    actions.move = async (n) => { S.at = move(from, +n); await render(); };
+    const canGo = (n) => { const f = move(from, n); return n < 0 ? f >= start(monthStart(today, -1)) : f <= addDays(today, 100); };
+    const arrow = (n, t, label) => html`<button ${act("move", n)} aria-label="${label}" ${canGo(n) ? "" : html`disabled`}>${t}</button>`;
+    return html`<section class="in"><h1>Program</h1>${progTabs()}<div class="chips per">${[["week", "Haftalık"], ["month", "Aylık"]].map(([k, t]) => html`<button ${act("per", k)} aria-pressed="${String(kind === k)}">${t}</button>`)}</div>
+      <div class="span">${arrow(-1, "‹", "Önceki")}<strong>${spanText(kind, from)}</strong>${arrow(1, "›", "Sonraki")}</div>
+      ${next.length ? html`<ul class="prog">${next.map((s, i) => sessionItem(s, false, !i))}</ul>` : empty(b < today ? "Bu tarihler geçti." : kind === "month" ? "Bu ay için program henüz girilmedi." : "Bu hafta için program henüz girilmedi.")}${pastSessions(here.filter((s) => s.day < today))}</section>`;
   },
   async etkinlikler() {
     const list = await api.events(), now = new Date(), up = list.filter((e) => new Date(e.starts_at) > now), past = list.filter((e) => new Date(e.starts_at) <= now).reverse();
@@ -304,7 +329,19 @@ const views = {
     return html`<section class="in">${adminNav("yonetim-uyeler")}<h1>Üyeler</h1><label class="search">Üye ara<input id="q" type="search" value="${S.q}" placeholder="İsim, e-posta, telefon veya grup"></label>${off > 0 && html`<p class="hint">${off} üyenin bildirimi kapalı. Yalnızca onları görmek için "kapalı" yaz.</p>`}<ul class="rows" id="mlist">${m.map((x) => html`<li data-s="${[x.full_name, x.email, x.group_name, fmtPhone(x.phone), quiet(x) && "bildirim kapalı"].filter(Boolean).join(" ").toLocaleLowerCase("tr")}"><button ${act("openMember", x.id)}><strong>${x.full_name}</strong><span>${[vasif(x) !== "Üye" && vasif(x), x.group_name && x.group_name + " grubu", x.email].filter(Boolean).join(" · ")}</span>${x.status !== "active" && html`<em class="tag">${STATUS[x.status]}</em>`}${quiet(x) && html`<em class="tag">Bildirim kapalı</em>`}</button></li>`)}</ul><button class="btn ghost" ${act("exportMembers")}>Listeyi Excel'e aktar</button></section>`;
   },
   async "yonetim-program"() {
-    const today = isoDay(), [list, m] = await Promise.all([api.sessions(addDays(today, -60), addDays(today, 120)), api.groups()]);
+    if (S.prog === "yaris") {
+      const list = await api.races();
+      actions.race = (id) => {
+        const r = list.find((x) => x.id == id) || {};
+        openSheet(r.id ? "Yarışı düzenle" : "Yarış ekle", html`${field("Yarış adı", "name", r.name, html`maxlength="120" autofocus`)}${field("Tarih", "day", r.day, T("date"))}${field("Yer", "place", r.place, html`maxlength="200"`)}${area("Yarış programı", "program", r.program, 8000)}${field("WhatsApp grup bağlantısı", "wa", r.wa_url, html`inputmode="url" autocapitalize="off" maxlength="300" placeholder="https://chat.whatsapp.com/..."`, "Grupta: Grup bilgisi > Bağlantıyla davet et > Bağlantıyı kopyala. Yalnızca üyeler görür.")}${field("Yarışın sitesi (isteğe bağlı)", "url", r.url, html`inputmode="url" autocapitalize="off" maxlength="300"`)}`, {
+          extra: r.id && html`<button type="button" class="btn ghost" ${act("delRace", r.id)}>Sil</button>`,
+          submit: async (v) => { await api.saveRace({ id: r.id, name: need(v.name.trim(), "Yarış adını yaz"), day: need(v.day, "Tarihi seç"), place: v.place.trim(), program: v.program.replace(/\r/g, "").trim(), wa_url: waUrl(v.wa), url: readUrl(v.url) }); await done("Yarış kaydedildi"); },
+        });
+      };
+      actions.delRace = (id) => ask("Yarışı sil", "Yarış ve programı üyelerin ekranından kalkar.", "Sil", async () => { await api.delRace(+id); await done("Yarış silindi"); });
+      return html`<section class="in">${adminNav("yonetim-program")}<h1>Program</h1>${progTabs()}<button class="btn" ${act("race")}>Yarış ekle</button>${raceList(list, true)}</section>`;
+    }
+    const today = isoDay(), [list, m] = await Promise.all([api.sessions(addDays(today, -60), addDays(today, 130)), api.groups()]);
     const edit = (s) => openSheet(s.id ? "Programı düzenle" : "Program gir", html`${field("Program adı", "title", s.title, html`maxlength="120" placeholder="Hedra Pack Perşembe İntervali" autofocus`)}<div class="two">${field("Gün", "day", s.day, T("date"))}${field("Saat", "start_time", s.start_time?.slice(0, 5), T("time"))}</div>${field("Buluşma yeri", "place", s.place, html`maxlength="200"`)}${select("Kimler görsün", "group_name", [["", "Herkes"], ...[...new Set([...m, s.group_name].filter(Boolean))].map((g) => [g, g + " grubu"])], s.group_name || "")}${area("Açıklama", "detail", s.detail)}${select("Gruplar", "plan", [["", "Grup yok"], ["tempo", "Tempo grupları"], ["kulvar", "Kulvarlar (interval)"]], s.plan?.type || "")}
       <div class="ptempo">${area("Tempo grupları", "tempo", (s.plan?.type === "tempo" ? s.plan.items : TEMPO).join("\n"), 1000)}<small>Her satıra bir grup yaz.</small></div>
       <div class="pkulvar">${LANES.map((i) => area(`${i + 1}. Kulvar`, "lane" + i, s.plan?.type === "kulvar" ? s.plan.items[i] : "", 2000))}</div>`, {
@@ -316,11 +353,27 @@ const views = {
       const last = day && list.filter((s) => dow(s.day) === dow(day)).pop();
       edit({ day, title: day && FIXED[dow(day)], start_time: last?.start_time, place: last?.place, plan: day && (dow(day) === 2 ? list.filter((s) => dow(s.day) === 2 && s.plan?.type === "tempo").pop()?.plan || { type: "tempo", items: TEMPO } : dow(day) === 4 ? { type: "kulvar", items: [] } : null) });
     };
+    // Haftalık / aylık toplu giriş: her gün türü bir kez yazılır, işaretli tarihlere eklenir.
+    actions.bulk = (kind) => {
+      const order = [2, 4, 0], base = kind === "month" ? monthStart(today) : monday(today), starts = [...Array(kind === "month" ? 4 : 8).keys()].map((n) => kind === "month" ? monthStart(base, n) : addDays(base, 7 * n));
+      const has = new Set(list.map((s) => s.day)), dates = (from, w) => { const [a, b] = span(kind, from), out = []; for (let d = a; d <= b; d = addDays(d, 1)) if (d >= today && dow(d) === w) out.push(d); return out; };
+      const boxes = (from, w) => { const l = dates(from, w); return l.length ? l.map((d) => html`<label class="day"><input type="checkbox" name="d" value="${d}" ${has.has(d) ? html`disabled` : html`checked`}><span>${dayText(d)}${has.has(d) && html`<small>Girilmiş</small>`}</span></label>`) : html`<p class="hint">Bu tarihlerde gün kalmadı.</p>`; };
+      const free = (from) => order.some((w) => dates(from, w).some((d) => !has.has(d))), sel = starts.find(free) || starts[0], last = (w) => list.filter((s) => dow(s.day) === w).pop();
+      openSheet(kind === "month" ? "Aylık program gir" : "Haftalık program gir", html`${select(kind === "month" ? "Hangi ay" : "Hangi hafta", "from", starts.map((f) => [f, spanText(kind, f)]), sel)}${order.map((w) => { const l = last(w); return html`<fieldset class="bulk"><legend>${{ 2: "Salı", 4: "Perşembe", 0: "Pazar" }[w]}</legend><div class="days" data-dow="${w}">${boxes(sel, w)}</div>${field("Program adı", "t" + w, l?.title || FIXED[w], html`maxlength="120"`)}<div class="two">${field("Saat", "h" + w, l?.start_time?.slice(0, 5) || { 2: "19:45", 4: "20:45", 0: "08:30" }[w], T("time"))}${field("Yer", "p" + w, l?.place, html`maxlength="200"`)}</div></fieldset>`; })}<p class="hint">Salıya tempo grupları, perşembeye boş kulvarlar eklenir. Kulvar programlarını sonra her günün "Düzenle" düğmesinden yazarsın.</p>`, {
+        submit: async (v, f) => {
+          const picked = [...f.querySelectorAll("[name=d]:checked:not(:disabled)")].map((x) => x.value); if (!picked.length) throw new Error("En az bir gün işaretle");
+          const tempo = list.filter((s) => dow(s.day) === 2 && s.plan?.type === "tempo").pop()?.plan || { type: "tempo", items: TEMPO };
+          await api.addSessions(picked.map((day) => { const w = dow(day); return { day, title: need(v["t" + w].trim(), "Program adını yaz"), start_time: v["h" + w] || null, place: v["p" + w].trim(), plan: w === 2 ? tempo : w === 4 ? { type: "kulvar", items: ["", "", "", ""] } : null }; }));
+          await done(`${picked.length} program eklendi`);
+        },
+      });
+      $("[name=from]", sheet).onchange = (e) => sheet.querySelectorAll("[data-dow]").forEach((x) => { const h = boxes(e.target.value, +x.dataset.dow); x.innerHTML = Array.isArray(h) ? h.join("") : h; });
+    };
     actions.delSession = (id) => ask("Programı sil", "Program üyelerin ekranından kalkar.", "Sil", async () => { await api.delSession(+id); await done("Program silindi"); });
     const next = list.filter((s) => s.day >= today), days = new Set(next.map((s) => s.day));
     const open = [...Array(28).keys()].map((i) => addDays(today, i)).filter((d) => dow(d) in FIXED && !days.has(d)).map((day) => ({ day, open: true }));
     const all = [...next, ...open].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-    return html`<section class="in">${adminNav("yonetim-program")}<h1>Program</h1><p class="hint">Salı, perşembe ve pazar günleri hazır gelir. Boş günleri üyeler görmez.</p><button class="btn" ${act("newSession")}>Başka bir güne program ekle</button>
+    return html`<section class="in">${adminNav("yonetim-program")}<h1>Program</h1>${progTabs()}<div class="btns"><button class="btn" ${act("bulk", "week")}>Haftalık gir</button><button class="btn" ${act("bulk", "month")}>Aylık gir</button><button class="btn ghost" ${act("newSession")}>Tek gün ekle</button></div><p class="hint">Boş günleri üyeler görmez.</p>
       <ul class="prog">${all.map((s) => s.open ? html`<li class="blank"><div>${dateHead(s.day)}<p class="meta">Henüz girilmedi</p></div><button class="btn ghost" ${act("newSession", s.day)}>Programı gir</button></li>` : sessionItem(s, true))}</ul>${pastSessions(list.filter((s) => s.day < today), true)}</section>`;
   },
   async "yonetim-duyurular"() {
@@ -662,6 +715,7 @@ document.addEventListener("visibilitychange", async () => {
 const ASK = /^#?kosu-(\d{4}-\d\d-\d\d)$/;
 async function openPage(p) {
   const ask = ASK.exec(p); if (ask) { S.ask = ask[1]; p = "pano"; }
+  if (p === "program") { S.prog = S.at = null; S.per = "week"; }
   if (S.me && S.me.status !== "active") { try { S.me = await api.me(); } catch (x) { console.error(x); } }
   if (location.hash === "#" + p) await render(); else location.hash = p;
 }

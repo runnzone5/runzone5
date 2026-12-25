@@ -12,6 +12,10 @@ export async function create() {
     S(addDays(m, 6), "08:00", "Uzun koşu 16 km", "Su ve jel almayı unutma. 10 km sonrası serbest dönüş var.", "Orman girişi")];
   const db = {
     sessions: [...week(addDays(mon, -7)), ...week(mon), ...week(addDays(mon, 7))],
+    races: [
+      { id: id(), name: "Örnek Yarı Maraton", day: addDays(today, 45), place: "Örnek Şehir", program: "1. hafta: 3 koşu, toplam 25 km\n2. hafta: 3 koşu, toplam 30 km\n3. hafta: 4 koşu, uzun koşu 14 km", wa_url: "https://chat.whatsapp.com/ornek", url: "https://example.com" },
+      { id: id(), name: "Örnek Trail 30K", day: addDays(today, 90), place: "Orman", program: "", wa_url: null, url: null },
+      { id: id(), name: "Geçen Yılın 10K'sı", day: addDays(today, -20), place: "Sahil", program: "Bitti.", wa_url: null, url: null }],
     announcements: [
       { id: id(), title: "Pazar uzun koşusu 08:00'de", body: "Buluşma orman girişinde. Hava soğuk, eldiven ve ince bir üst katman getirin.", publish_at: new Date(Date.now() - 3 * 36e5).toISOString(), notified_at: today },
       { id: id(), title: "Yeni sezon tişörtleri", body: "Beden bilgini hafta sonuna kadar ilet.", publish_at: new Date(Date.now() - 50 * 36e5).toISOString(), notified_at: today },
@@ -46,6 +50,8 @@ export async function create() {
     changePassword: async () => {}, setPhone: async (p) => { me.phone = p; }, resetPassword: async () => "ornek23456", newExportKey: async () => "demo-anahtari", requestExport: async () => { waiting = true; }, exportStatus: async () => ({ connected: true, waiting, done_at: new Date(Date.now() - 15 * 6e4).toISOString() }),
     sessions: async (a, b) => copy(db.sessions.filter((s) => s.day >= a && s.day <= b).sort((x, y) => (x.day + x.start_time < y.day + y.start_time ? -1 : 1))),
     saveSession: save("sessions"), delSession: del("sessions"),
+    addSessions: async (list) => { list.forEach((s) => db.sessions.push({ id: id(), detail: "", group_name: null, ...s })); },
+    races: async () => copy(db.races.sort(by("day"))), saveRace: save("races"), delRace: del("races"),
     announcements: async () => copy(db.announcements.sort(by("publish_at")).reverse()),
     saveAnnouncement: save("announcements"), delAnnouncement: del("announcements"),
     notify: async () => { db.announcements.forEach((a) => { if (new Date(a.publish_at) <= new Date()) a.notified_at ||= today; }); return { announcements: 1, sent: 3, failed: 0 }; },

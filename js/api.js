@@ -43,6 +43,9 @@ export async function create() {
 
     sessions: async (from, to) => ok(await sb.from("sessions").select("*").gte("day", from).lte("day", to).order("day").order("start_time")),
     saveSession: save("sessions"), delSession: del("sessions"),
+    addSessions: async (list) => ok(await sb.from("sessions").insert(list)),
+    races: async () => ok(await sb.from("races").select("*").order("day").order("id")),
+    saveRace: save("races"), delRace: del("races"),
 
     announcements: async () => ok(await sb.from("announcements").select("*").order("publish_at", { ascending: false }).limit(100)),
     saveAnnouncement: save("announcements"), delAnnouncement: del("announcements"),
