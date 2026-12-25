@@ -1,5 +1,5 @@
 // Sürüm değişince sw.js içindeki CACHE ve SURUMLER.md de güncellenir.
-export const VERSION = "1.3.1";
+export const VERSION = "1.4.0";
 // Güvenli HTML: ${} içindeki her değer kaçışlanır; iç içe html`` ve diziler olduğu gibi kalır.
 class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
 const esc = (v) => v instanceof Safe ? v.s : Array.isArray(v) ? v.map(esc).join("")
@@ -77,6 +77,8 @@ const row = (label, value, copy) => html`<div><span>${label}</span><strong>${val
 export const payBox = (r) => r.iban ? html`<div class="pay">${row("Tutar", money(r.amount), String(r.amount))}${row("IBAN", fmtIban(r.iban), r.iban)}${row("Hesap adı", r.iban_name, r.iban_name)}${row("Açıklamaya yaz", `${r.ref} ${r.name}`, `${r.ref} ${r.name}`)}${r.pay_note && html`<p class="body">${r.pay_note}</p>`}</div>` : "";
 
 // Vitrin ve pano ortak parçaları
+// Açıklamadaki adresleri dokununca açılır yapar.
+export const linked = (t) => (t || "").split(/((?:https?:\/\/|(?:[a-z0-9-]+\.)+(?:com|org|net|io|tr)\/)[^\s<>"]*[^\s<>".,;:!?)])/i).map((x, i) => i % 2 ? html`<a href="${/^https?:/i.test(x) ? x : "https://" + x}" target="_blank" rel="noopener">${x}</a>` : x);
 export const insta = html`<a class="insta" href="https://www.instagram.com/runnzone5" target="_blank" rel="noopener"><strong>Instagram'da takip et</strong><span>@runnzone5</span></a>`;
 export const sponsorView = (list) => list.length ? html`<h2>Sponsorlarımız</h2><div class="sponsors">${list.map((s) => {
   const body = html`${s.logo ? html`<img src="${s.logo}" alt="${s.name}">` : html`<strong>${s.name}</strong>`}${(s.logo || s.detail) && html`<span>${s.logo ? html`<b>${s.name}</b>` : ""}${s.detail}</span>`}`;

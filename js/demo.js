@@ -18,6 +18,7 @@ export async function create() {
       { id: id(), title: "Yılbaşı koşusu programı", body: "Detaylar bu duyuruda.", publish_at: fromInput(addDays(today, 3) + "T09:00"), notified_at: null }],
     events: [
       { id: id(), title: "Doğa Yürüyüşü", detail: "Yaklaşık 12 km, orta seviye. Kaymaz ayakkabı gerekli.", place: "Göl kenarı otoparkı", starts_at: fromInput(addDays(today, 11) + "T09:00"), capacity: 40, who: ["u1", "u2"] },
+      { id: id(), title: "Göl yürüyüşü", detail: "Buluşma: 06:45\nHareket: 07:00\nAyrıntılar: example.com/yuruyus.", place: "Göl", starts_at: fromInput(addDays(today, 25) + "T07:00"), capacity: null, price: 1000, signup: "link", signup_url: "https://example.com/yuruyus", who: [] },
       { id: id(), title: "10K deneme koşusu", detail: "Süre tutulacak, sonuçlar panona işlenebilir.", place: "Sahil parkuru", starts_at: fromInput(addDays(today, 18) + "T08:30"), capacity: 3, who: ["u1", "u2", "u3"] }],
     runs: [], goals: [], bests: [], about: "Grubumuza hoş geldin! Bu yazıyı Yönetim > Tanıtım bölümünden değiştirebilirsin.",
     site: { slogan: "Birlikte koşuyoruz", intro: "Örnek tanıtım.", benefits: "Haftalık program\nHedef km", facts: "Şehir: Örnek" }, codes: [{ id: 1, race: "Örnek Maraton", discount: "%20 indirim", code: "ORNEK20", url: null, valid_until: addDays(today, 30) }],
