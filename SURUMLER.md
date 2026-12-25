@@ -3,6 +3,11 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.4.0 (25 Aralık 2026)
+
+- Etkinlikte yeni katılım şekli: "Başka sayfada kayıt". "Kayıt ol" düğmesi verilen adresi açar
+- Etkinlik açıklamasında satırlar ayrı görünür, adresler dokununca açılır
+
 ## 1.3.1 (25 Aralık 2026)
 
 - Kaydırma kısa sayfalarda ve ekranın boş yerinde de çalışır
