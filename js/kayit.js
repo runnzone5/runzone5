@@ -1,5 +1,5 @@
 // Herkese açık etkinlik kaydı. ?e=KOD: form, #ANAHTAR: kişinin kendi kayıt sayfası.
-import { html, whenE, money, parsePhone, payBox, STEPS, peopleFields, bindPeople, readGuests, party, insta, sponsorView, lines, until, linked } from "./util.js";
+import { html, whenE, isoDay, monday, money, parsePhone, payBox, STEPS, peopleFields, bindPeople, readGuests, party, insta, sponsorView, lines, until, linked, layoutOf } from "./util.js";
 const C = window.APP_CONFIG, root = document.getElementById("kayit"), bar = document.querySelector(".top"), code = new URLSearchParams(location.search).get("e");
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* gizli mod */ } } };
 const key = "rz5-kayit-" + code;
@@ -19,13 +19,18 @@ const home = html`<p><a class="link" href="kayit.html">‹ Tüm etkinlikler ve R
 async function showList() {
   const [list, v] = await Promise.all([rpc("public_events", {}), rpc("public_showcase", {})]), good = lines(v.benefits), facts = lines(v.facts);
   const join = html`<a class="btn" href="./#uye-ol">Üye ol</a>`;
+  const part = {
+    etkinlik: html`<h2>Etkinlikler</h2>${list.length ? list.map((e) => { const day = isoDay(new Date(e.starts_at)); return html`<article class="event"><h2>${e.title}</h2><p class="meta">${whenE(e.starts_at)}${e.place && ` · ${e.place}`}${monday(day) === monday() && html` <em class="tag declared">Bu hafta</em>`}</p><div class="foot"><span>${e.price ? `${money(e.price)} kişi başı` : e.soon ? "" : "Ücretsiz"}</span>${e.soon ? html`<span class="tag">Kayıt yakında</span>` : e.full ? html`<span class="tag">Kontenjan doldu</span>` : html`<a class="btn" href="${e.url || `?e=${e.code}`}">Misafir olarak katıl</a>`}</div></article>`; }) : html`<p class="empty">Şu an planlanan etkinlik yok. Yenileri için bizi takip et.</p>`}`,
+    antrenman: html`${v.training?.length || v.training_note ? html`<h2>Haftalık antrenman</h2>${v.training?.length ? html`<table class="train"><thead><tr><th>Gün</th><th>Saat</th><th>Adres</th></tr></thead><tbody>${v.training.map((x) => html`<tr><th scope="row">${x.day}</th><td>${x.time}</td><td>${linked(x.place)}</td></tr>`)}</tbody></table>` : ""}${v.training_note && html`<p class="hint body">${linked(v.training_note)}</p>`}` : ""}`,
+    avantaj: html`${good.length ? html`<h2>Üye olunca</h2><ul class="good">${good.map((x) => html`<li>${x}</li>`)}</ul>` : ""}`,
+    kod: html`${v.codes.length ? html`<h2>Üyelere özel indirim kodları</h2><ul class="rows codes">${v.codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span></div><span class="code"><i aria-hidden="true">•••••</i><small>Kod üyelere açık</small></span></li>`)}</ul>` : ""}`,
+    sponsor: html`${sponsorView(v.sponsors)}`,
+    kunye: html`${facts.length ? html`<h2>RunZone5 künyesi</h2><dl class="facts">${facts.map((x) => { const i = x.indexOf(":"); return i > 0 ? html`<div><dt>${x.slice(0, i).trim()}</dt><dd>${x.slice(i + 1).trim()}</dd></div>` : html`<div><dd>${x}</dd></div>`; })}</dl>` : ""}`,
+  };
+  const blocks = layoutOf(v.layout).filter((x) => x.on).map((x) => part[x.k]);
   bar.hidden = true; root.className = "vitrin";
   root.innerHTML = html`<section class="hero"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><h1>${v.slogan}</h1>${v.intro && html`<p class="body">${v.intro}</p>`}${join}</div></section><div class="in">
-    <h2>Etkinlikler</h2>${v.training?.length || v.training_note ? html`<section class="train"><h3>Haftalık antrenman</h3><ul>${(v.training || []).map((x) => html`<li><strong>${x.day}</strong><b>${x.time}</b><span>${linked(x.place)}</span></li>`)}</ul>${v.training_note && html`<p class="body">${linked(v.training_note)}</p>`}</section>` : ""}${list.length ? list.map((e) => html`<article class="event"><h2>${e.title}</h2><p class="meta">${whenE(e.starts_at)}${e.place && ` · ${e.place}`}</p><div class="foot"><span>${e.price ? `${money(e.price)} kişi başı` : "Ücretsiz"}</span>${e.full ? html`<span class="tag">Kontenjan doldu</span>` : html`<a class="btn" href="${e.url || `?e=${e.code}`}">Misafir olarak katıl</a>`}</div></article>`) : html`<p class="empty">Şu an misafir kaydına açık etkinlik yok. Yenileri için bizi takip et.</p>`}
-    ${good.length ? html`<h2>Üye olunca</h2><ul class="good">${good.map((x) => html`<li>${x}</li>`)}</ul>` : ""}
-    ${v.codes.length ? html`<h2>Üyelere özel indirim kodları</h2><ul class="rows codes">${v.codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span></div><span class="code"><i aria-hidden="true">•••••</i><small>Kod üyelere açık</small></span></li>`)}</ul>` : ""}
-    ${sponsorView(v.sponsors)}
-    ${facts.length ? html`<h2>RunZone5 künyesi</h2><dl class="facts">${facts.map((x) => { const i = x.indexOf(":"); return i > 0 ? html`<div><dt>${x.slice(0, i).trim()}</dt><dd>${x.slice(i + 1).trim()}</dd></div>` : html`<div><dd>${x}</dd></div>`; })}</dl>` : ""}
+    ${blocks}
     <div class="join"><h2>Aramıza katıl</h2><p>Kaydını yap, yönetici onaylayınca hepsi açılır.</p>${join}<a class="link" href="./">Zaten üyeyim, giriş yap</a></div>${insta}</div>`;
 }
 async function showForm(other) {

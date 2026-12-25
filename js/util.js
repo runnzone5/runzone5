@@ -1,5 +1,5 @@
 // Sürüm değişince sw.js içindeki CACHE ve SURUMLER.md de güncellenir.
-export const VERSION = "1.12.0";
+export const VERSION = "1.13.0";
 // Güvenli HTML: ${} içindeki her değer kaçışlanır; iç içe html`` ve diziler olduğu gibi kalır.
 class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
 const esc = (v) => v instanceof Safe ? v.s : Array.isArray(v) ? v.map(esc).join("")
@@ -81,6 +81,9 @@ export const payBox = (r) => r.iban ? html`<div class="pay">${row("Tutar", money
 // Vitrin ve pano ortak parçaları
 // Açıklamadaki adresleri dokununca açılır yapar.
 export const linked = (t) => (t || "").split(/((?:https?:\/\/|(?:[a-z0-9-]+\.)+(?:com|org|net|io|tr)\/)[^\s<>"]*[^\s<>".,;:!?)])/i).map((x, i) => i % 2 ? html`<a href="${/^https?:/i.test(x) ? x : "https://" + x}" target="_blank" rel="noopener">${x}</a>` : x);
+// Misafir sayfasının bölümleri; kayıtlı sırada olmayan yeni bölüm sona eklenir.
+export const BOLUM = { etkinlik: "Etkinlikler", antrenman: "Haftalık antrenman", avantaj: "Üye olunca", kod: "Üyelere özel indirim kodları", sponsor: "Sponsorlarımız", kunye: "RunZone5 künyesi" };
+export const layoutOf = (l) => { const ok = (l || []).filter((x, i, a) => Object.hasOwn(BOLUM, x.k) && a.findIndex((y) => y.k === x.k) === i); return [...ok, ...Object.keys(BOLUM).filter((k) => !ok.some((x) => x.k === k)).map((k) => ({ k, on: true }))]; };
 export const insta = html`<a class="insta" href="https://www.instagram.com/runnzone5" target="_blank" rel="noopener"><strong>Instagram'da takip et</strong><span>@runnzone5</span></a>`;
 export const sponsorView = (list) => list.length ? html`<h2>Sponsorlarımız</h2><div class="sponsors">${list.map((s) => {
   const body = html`${s.logo ? html`<img src="${s.logo}" alt="${s.name}">` : html`<strong>${s.name}</strong>`}${(s.logo || s.detail) && html`<span>${s.logo ? html`<b>${s.name}</b>` : ""}${s.detail}</span>`}`;
