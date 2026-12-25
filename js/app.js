@@ -168,10 +168,11 @@ function boardActions(d, uid) {
       const old = d.runs.filter((x) => x.day === day);
       if (old.length) return toast(`Bu koşun kayıtlı: ${num(sum(old, day, day))} km`);
       openSheet("Koşuya katıldın mı?", html`<p>${dayText(day, { day: "numeric", month: "long", weekday: "long" })}</p><div class="chips">${[5, 6, 8, 10, 12, 15, 18, 21].map((k) => html`<button type="button" ${act("quickKm", k)}>${k} km</button>`)}</div>${field("Kaç km koştun?", "km", "", html`inputmode="decimal" placeholder="8,5"`)}`, {
-        extra: html`<button type="button" class="btn ghost" data-close>Katılmadım</button>`,
+        extra: html`<button type="button" class="btn ghost" ${act("noRun", day)}>Katılmadım</button>`,
         submit: async (v) => { await api.saveRun({ user_id: uid, km: need(parseKm(v.km), "Mesafeyi sayı olarak yaz, örneğin 8,5"), day, note: "" }); await done("Koşun kaydedildi, eline sağlık!"); },
       });
     };
+    actions.noRun = async (day) => { store.set("rz5-katilmadim-" + uid, [day, ...noRuns()].slice(0, 5).join(",")); sheet.close(); await render(); };
     actions.quickKm = (k) => { $("[name=km]", sheet).value = k; };
   }
   actions.delRun = async (id) => { await api.delRun(+id); await done("Koşu silindi"); };
@@ -201,24 +202,38 @@ const sessionItem = (s, edit, open) => {
 };
 const pastSessions = (list, edit) => list.length ? html`<details class="past"><summary>Geçmiş programlar</summary><ul class="prog">${[...list].reverse().map((s) => sessionItem(s, edit))}</ul></details>` : "";
 
+// Kapatılan kart bir hafta çıkmaz.
+const snoozed = (k) => Date.now() - (+store.get("rz5-kart-" + k) || 0) < 6048e5;
+const pushOn = () => pushable() && Notification.permission === "granted" && store.get("rz5-push") !== "off";
+const PUSH_HOW = () => ios ? "iPhone'da: Ayarlar > Bildirimler > RunZone5 > Bildirimlere İzin Ver."
+  : standalone() ? "Android'de: Ana ekrandaki RunZone5 simgesine basılı tut > Uygulama bilgisi > Bildirimler > Aç."
+    : "Tarayıcıda: Adres çubuğunun solundaki simgeye dokun > İzinler > Bildirimler > İzin ver.";
 function helpCard() {
-  if (api.demo || store.get("rz5-help") === "off") return "";
-  const close = html`<button class="link" ${act("hideHelp")}>Sonra</button>`;
-  if (!standalone() && (ios || S.install)) return html`<aside class="tip in"><h3>Uygulamayı ana ekrana ekle</h3>${ios
+  if (api.demo) return "";
+  const close = (k) => html`<button class="link" ${act("hideHelp", k)}>Sonra</button>`;
+  if (!standalone() && (ios || S.install) && !snoozed("kur")) return html`<aside class="tip in"><h3>Uygulamayı ana ekrana ekle</h3>${ios
     ? html`<p>Paylaş simgesine dokun, "Ana Ekrana Ekle"yi seç ve uygulamayı oradan aç. iPhone'da bildirim ancak böyle gelir.</p>`
-    : html`<p>Tek dokunuşla açılır, tam ekran çalışır.</p><button class="btn" ${act("install")}>Ekle</button>`}${close}</aside>`;
-  if (pushable() && Notification.permission === "default") return html`<aside class="tip in"><h3>Duyuruları kaçırma</h3><p>Yeni duyuru yayınlandığında telefonuna bildirim gelsin.</p><button class="btn" ${act("push")}>Bildirimleri aç</button>${close}</aside>`;
-  return "";
+    : html`<p>Tek dokunuşla açılır, tam ekran çalışır.</p><button class="btn" ${act("install")}>Ekle</button>`}${close("kur")}</aside>`;
+  if (!pushable() || pushOn() || snoozed("bildirim")) return "";
+  return html`<aside class="tip in"><h3>Bildirimlerin kapalı, duyuruları kaçırabilirsin</h3>${Notification.permission === "denied"
+    ? html`<p>${PUSH_HOW()}</p>` : html`<p>Duyurular ve koşu hatırlatmaları telefonuna gelsin.</p><button class="btn" ${act("push")}>Bildirimleri aç</button>`}${close("bildirim")}</aside>`;
+}
+// Koşu bitince bildirim gelmese de Pano'da sorulur; ertesi gün sonuna kadar durur. Saatler 18-kosu-sorusu.sql ile aynı.
+const askAt = (s) => +new Date(`${s.day}T${(s.start_time || "21:00").slice(0, 5)}:00+03:00`) + (!s.start_time ? 0 : s.start_time < "12:00" ? 180 : 105) * 6e4;
+const noRuns = () => (store.get("rz5-katilmadim-" + S.me.id) || "").split(",").filter(Boolean);
+function askCard(list, runs) {
+  const s = list.filter((x) => (!x.group_name || x.group_name === S.me.group_name) && askAt(x) <= Date.now() && !runs.some((r) => r.day === x.day) && !noRuns().includes(x.day)).at(-1);
+  return s ? html`<aside class="tip in ask"><h3>Koşuya katıldın mı?</h3><p>${s.title}, ${dayText(s.day, { day: "numeric", month: "long", weekday: "long" })}</p><button class="btn" ${act("askRun", s.day)}>Km gir</button><button class="link" ${act("noRun", s.day)}>Katılmadım</button></aside>` : "";
 }
 
 // Üye ekranları ---------------------------------------------------------------
 const views = {
   async pano() {
-    const [d, ev, an, inf] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info()]);
+    const [d, ev, an, inf, ses] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info(), api.sessions(addDays(isoDay(), -1), isoDay())]);
     boardActions(d, S.me.id); bodyActions(); setUnread(an);
     const codes = inf.codes.filter((c) => !c.valid_until || c.valid_until >= isoDay());
     const next = ev.find((e) => e.joined && new Date(e.starts_at) > new Date());
-    return html`${helpCard()}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<h2>İndirim kodları</h2><ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button class="code" ${act("copy", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>` : ""}${sponsorView(inf.sponsors)}${insta}</section>`;
+    return html`${askCard(ses, d.runs)}${helpCard()}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${when(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<h2>İndirim kodları</h2><ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button class="code" ${act("copy", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>` : ""}${sponsorView(inf.sponsors)}${insta}</section>`;
   },
   async program() {
     const today = isoDay(); let list = await api.sessions(addDays(today, -30), addDays(today, 120));
@@ -277,14 +292,14 @@ const views = {
       ${isAdmin() && html`<h2>Google Sheet kopyası</h2>${sh.connected ? html`<p class="hint">Üyeler, koşular, süreler ve etkinlik kayıtları her saat başı tablona yazılır.<br>${sh.waiting ? "Güncelleme sırada, en geç 5 dakika içinde yapılır." : `Son güncelleme: ${sh.done_at ? when(sh.done_at) : "henüz yok"}`}</p><button class="btn" ${sh.waiting ? html`disabled` : ""} ${act("sheetNow")}>Tabloyu güncelle</button><p><button class="link" ${act("sheetKey")}>Tabloyu yeniden bağla</button></p>` : html`<p class="hint">Üye ve koşu kayıtlarını Google tablona kopyalar. Bağlamak için anahtar oluşturup tablodaki RunZone5 &gt; Uygulamaya bağla penceresine yapıştır.</p><button class="btn ghost" ${act("sheetKey")}>Bağlantı anahtarı oluştur</button>`}`}</section>`;
   },
   async "yonetim-uyeler"() {
-    const m = await api.members(); memberActions(m);
+    const [m, open] = await Promise.all([api.members(), api.pushMembers()]), quiet = (x) => x.status === "active" && !open.includes(x.id), off = m.filter(quiet).length; memberActions(m);
     if (S.member) {
       const x = m.find((y) => y.id === S.member);
       if (x) { const d = await api.board(x.id, boardFrom()); if (can("hedefler")) boardActions(d, x.id); roleActions(m);
-        return html`<section class="in">${adminNav("yonetim-uyeler")}<button class="link" ${act("back")}>‹ Tüm üyeler</button><h1>${x.full_name}</h1><p class="meta">${x.email}${x.phone && html` · <a href="tel:${x.phone}">${fmtPhone(x.phone)}</a>`} · ${vasif(x)} · ${STATUS[x.status]}${x.group_name ? ` · ${x.group_name} grubu` : ""}</p><div class="btns">${manage(x) && html`<button class="btn" ${act("member", x.id)}>Üyeyi düzenle</button>`}${isAdmin() && x.role !== "admin" && x.status === "active" && html`<button class="btn ghost" ${act("role", x.id)}>Vasıf ve izin</button>`}${x.role === "member" && manage(x) && html`<button class="btn ghost" ${act("resetPw", x.id)}>Şifre sıfırla</button>`}</div></section>${boardView(d, false)}`; }
+        return html`<section class="in">${adminNav("yonetim-uyeler")}<button class="link" ${act("back")}>‹ Tüm üyeler</button><h1>${x.full_name}</h1><p class="meta">${x.email}${x.phone && html` · <a href="tel:${x.phone}">${fmtPhone(x.phone)}</a>`} · ${vasif(x)} · ${STATUS[x.status]}${x.group_name ? ` · ${x.group_name} grubu` : ""}${quiet(x) && " · Bildirim kapalı"}</p><div class="btns">${manage(x) && html`<button class="btn" ${act("member", x.id)}>Üyeyi düzenle</button>`}${isAdmin() && x.role !== "admin" && x.status === "active" && html`<button class="btn ghost" ${act("role", x.id)}>Vasıf ve izin</button>`}${x.role === "member" && manage(x) && html`<button class="btn ghost" ${act("resetPw", x.id)}>Şifre sıfırla</button>`}</div></section>${boardView(d, false)}`; }
       S.member = null;
     }
-    return html`<section class="in">${adminNav("yonetim-uyeler")}<h1>Üyeler</h1><label class="search">Üye ara<input id="q" type="search" value="${S.q}" placeholder="İsim, e-posta, telefon veya grup"></label><ul class="rows" id="mlist">${m.map((x) => html`<li data-s="${[x.full_name, x.email, x.group_name, fmtPhone(x.phone)].join(" ").toLocaleLowerCase("tr")}"><button ${act("openMember", x.id)}><strong>${x.full_name}</strong><span>${[vasif(x) !== "Üye" && vasif(x), x.group_name && x.group_name + " grubu", x.email].filter(Boolean).join(" · ")}</span>${x.status !== "active" && html`<em class="tag">${STATUS[x.status]}</em>`}</button></li>`)}</ul><button class="btn ghost" ${act("exportMembers")}>Listeyi Excel'e aktar</button></section>`;
+    return html`<section class="in">${adminNav("yonetim-uyeler")}<h1>Üyeler</h1><label class="search">Üye ara<input id="q" type="search" value="${S.q}" placeholder="İsim, e-posta, telefon veya grup"></label>${off > 0 && html`<p class="hint">${off} üyenin bildirimi kapalı. Yalnızca onları görmek için "kapalı" yaz.</p>`}<ul class="rows" id="mlist">${m.map((x) => html`<li data-s="${[x.full_name, x.email, x.group_name, fmtPhone(x.phone), quiet(x) && "bildirim kapalı"].filter(Boolean).join(" ").toLocaleLowerCase("tr")}"><button ${act("openMember", x.id)}><strong>${x.full_name}</strong><span>${[vasif(x) !== "Üye" && vasif(x), x.group_name && x.group_name + " grubu", x.email].filter(Boolean).join(" · ")}</span>${x.status !== "active" && html`<em class="tag">${STATUS[x.status]}</em>`}${quiet(x) && html`<em class="tag">Bildirim kapalı</em>`}</button></li>`)}</ul><button class="btn ghost" ${act("exportMembers")}>Listeyi Excel'e aktar</button></section>`;
   },
   async "yonetim-program"() {
     const today = isoDay(), [list, m] = await Promise.all([api.sessions(addDays(today, -60), addDays(today, 120)), api.groups()]);
@@ -488,15 +503,15 @@ const setUnread = (an) => { const a = an.find((x) => new Date(x.publish_at) <= n
 
 const PHONE_WHY = "Etkinlik kayıtlarında dolu gelir. Yalnızca yetkili yöneticiler görür.";
 const common = {
-  async hideHelp() { store.set("rz5-help", "off"); await render(); },
+  async hideHelp(k) { store.set("rz5-kart-" + k, String(Date.now())); await render(); },
   async install() { const p = S.install; S.install = null; await p.prompt(); await render(); },
   async push() {
     if (api.demo) return toast("Bildirimler kurulumdan sonra çalışır");
     if (!pushable()) return toast(ios ? "Önce uygulamayı ana ekrana ekle ve oradan aç" : "Bu tarayıcı bildirim desteklemiyor", true);
-    if (await Notification.requestPermission() !== "granted") return toast("Bildirim izni kapalı. Telefon ayarlarından açabilirsin", true);
+    if (await Notification.requestPermission() !== "granted") return toast(PUSH_HOW(), true);
     await subscribe(); store.set("rz5-push", "on"); if (sheet.open) sheet.close(); toast("Bildirimler açıldı"); await render();
   },
-  async pushOff() { await unsubscribe(); store.set("rz5-push", "off"); sheet.close(); toast("Bildirimler kapatıldı"); },
+  async pushOff() { await unsubscribe(); store.set("rz5-push", "off"); store.set("rz5-kart-bildirim", String(Date.now())); sheet.close(); toast("Bildirimler kapatıldı"); await render(); },
   async profile() {
     const on = !api.demo && pushable() && Notification.permission === "granted" && store.get("rz5-push") !== "off";
     openSheet(S.me.full_name, html`<p class="meta">${vasif(S.me)} · ${S.me.email}${S.me.phone && ` · ${fmtPhone(S.me.phone)}`}${S.me.group_name ? ` · ${S.me.group_name} grubu` : ""}</p><button type="button" class="btn ghost" ${act(on ? "pushOff" : "push")}>${on ? "Bildirimleri kapat" : "Bildirimleri aç"}</button>${ios && !standalone() && html`<p class="hint">iPhone'da bildirim için: Paylaş, Ana Ekrana Ekle, sonra uygulamayı oradan aç.</p>`}<button type="button" class="btn ghost" ${act("phone")}>${S.me.phone ? "Telefonumu değiştir" : "Telefonumu ekle"}</button><button type="button" class="btn ghost" ${act("changePw")}>Şifremi değiştir</button><button type="button" class="btn ghost" ${act("logout")}>Çıkış yap</button>${S.me.role !== "admin" && html`<button type="button" class="link" ${act("delMe")}>Hesabımı sil</button>`}<p class="ver">Sürüm ${VERSION}</p>`);
@@ -637,8 +652,9 @@ document.addEventListener("touchend", (e) => {
 document.addEventListener("touchcancel", () => { if (drag?.on) dragMain(0); drag = null; }, { passive: true });
 let hiddenAt = 0;
 document.addEventListener("visibilitychange", async () => {
-  if (document.hidden) { hiddenAt = Date.now(); return; }
-  if (!S.me || api.demo || sheet.open || Date.now() - hiddenAt < 3e4) return;
+  if (document.hidden) { hiddenAt = Date.now(); S.perm = pushable() && Notification.permission; return; }
+  const izin = pushable() && Notification.permission !== S.perm; if (izin) syncPush(); // ayarlardan açıp döndü
+  if (!S.me || api.demo || sheet.open || !izin && Date.now() - hiddenAt < 3e4) return;
   try { S.me = await api.me(); await render(); } catch { /* çevrimdışı: eldeki ekran kalsın */ }
 });
 const ASK = /^#?kosu-(\d{4}-\d\d-\d\d)$/;

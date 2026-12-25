@@ -85,6 +85,7 @@ export async function create() {
     saveCode: save("race_codes"), delCode: del("race_codes"),
     saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
 
+    pushMembers: async () => ok(await sb.rpc("push_members")),
     members: async () => ok(await sb.from("profiles").select("*,goals(period,km)").order("full_name")),
     updateMember: async (m) => ok(await sb.rpc("admin_update_member", { p_id: m.id, p_name: m.full_name, p_status: m.status, p_group: m.group_name || "" })),
     setRole: async (id, title, perms) => ok(await sb.rpc("admin_set_role", { p_id: id, p_title: title, p_perms: perms })),

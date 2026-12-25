@@ -65,6 +65,7 @@ export async function create() {
     delBest: async (u, d) => { db.bests = db.bests.filter((x) => !(x.user_id === u && x.distance === d)); },
     setGoal: async (us, period, km) => { db.goals = db.goals.filter((g) => !(us.includes(g.user_id) && g.period === period)); if (km) us.forEach((user_id) => db.goals.push({ user_id, period, km })); },
     info: async () => copy({ about: db.about, ...db.site, codes: db.codes, sponsors: db.sponsors.sort((a, b) => a.sort - b.sort) }), saveAbout: async (t) => { db.about = t; }, saveInfo: async (v) => { Object.assign(db.site, v); }, saveCode: save("codes"), delCode: del("codes"), saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
+    pushMembers: async () => people.slice(0, 2).map((p) => p.id),
     members: async () => copy(people.map((p) => ({ ...p, goals: db.goals.filter((g) => g.user_id === p.id) })).sort((a, b) => a.full_name.localeCompare(b.full_name, "tr"))),
     updateMember: async (m) => { if (m.id === me.id && m.status !== "active") throw new Error("Admin hesabı dondurulamaz"); const { full_name, status, group_name } = m; Object.assign(people.find((p) => p.id === m.id), { full_name, status, group_name }); },
     setRole: async (i, title, perms) => { Object.assign(people.find((p) => p.id === i), { title: title || null, perms }); },
