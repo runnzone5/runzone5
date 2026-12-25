@@ -94,11 +94,28 @@ const bodyList = () => { try { return JSON.parse(store.get(bodyKey())) || []; } 
 const vki = (x) => Math.round(x.kg / (x.cm / 100) ** 2 * 10) / 10;
 const vkiBar = (x) => { const at = VKI.findIndex(([, to]) => vki(x) < to); return html`<p class="price">${num(vki(x))}</p><ul class="vki">${VKI.map(([t], i) => html`<li ${i === at && html`aria-current="true"`}>${t}</li>`)}</ul>`; };
 const belBoy = (x) => new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x.bel / x.cm);
+const bodyClear = () => ["", "-uyari", "-gizli"].forEach((k) => localStorage.removeItem(bodyKey() + k));
+// Genel bilgi verir; etiket, kilo hedefi veya diyet önerisi yazılmaz. Bel/boy sınırları: NICE NG246 (endeks 35 altı).
+function durum(x) {
+  const v = vki(x), o = x.bel ? Math.round(x.bel / x.cm * 100) / 100 : 0, out = [];
+  if (v < 18.5) out.push("Endeksin genel aralığın altında. Bu tek başına bir sorun olduğunu göstermez.", "Koşu enerji ister. Sürekli yorgunluk, sık hastalanma, tekrarlayan sakatlık, adet düzensizliği veya istemeden kilo kaybı varsa doktoruna danış.");
+  else if (v < 25) out.push("Endeksin genel aralığın içinde.", "Düzenli koşu, yeterli beslenme ve dinlenmeyle devam.");
+  else if (v < 30) out.push("Endeksin genel aralığın üstünde. Kaslı koşucularda bu olağan olabilir, bel ölçüsü daha iyi fikir verir.");
+  else out.push("Endeksin genel aralığın üstünde. Koşu sağlığına iyi gelir, süreyi ve tempoyu yavaş yavaş artır.", "Antrenmanı ağırlaştırmadan önce bir doktor kontrolü iyi olur.");
+  if (v < 18.5) { /* bel yorumu gerekmez */ }
+  else if (v >= 35) out.push("Bu aralıkta bel/boy oranı ölçüt olarak kullanılmaz, değerlendirmeyi doktorun yapar.");
+  else if (!o) out.push("Bel ölçünü de girersen değerlendirme daha doğru olur.");
+  else if (o < 0.5) out.push(`Bel/boy oranın ${belBoy(x)}, önerilen 0,50 sınırının altında.`);
+  else out.push(`Bel/boy oranın ${belBoy(x)}, önerilen 0,50 sınırının ${o === 0.5 ? "tam üzerinde" : "üstünde"}. Kalp ve şeker sağlığın için doktoruna danışman ${o < 0.6 ? "iyi olur" : "önerilir"}.`);
+  out.push("Koşarken göğüs ağrısı, bayılma hissi veya olağan dışı nefes darlığı olursa dur ve 112'yi ara.");
+  return html`<details class="durum"><summary>Durum Değerlendirmesi</summary>${out.map((t) => html`<p>${t}</p>`)}<p class="hint">Genel bilgidir, teşhis değildir. 18 yaş altı ve hamileler için geçerli değildir.</p></details>`;
+}
 const bodyCard = () => {
-  const x = bodyList()[0];
-  return html`<section class="in"><h2>Vücut kitle endeksi</h2><p class="hint">Yalnızca sen görürsün.</p>${x ? html`${vkiBar(x)}<p class="meta">${dayText(x.day)} · ${num(x.kg)} kg${x.bel ? ` · Bel/boy oranı ${belBoy(x)}` : ""}</p><div class="btns"><button class="btn ghost" ${act("bodyNew")}>Yeni ölçü gir</button><button class="link" ${act("body")}>Ayrıntılar</button></div>` : html`<button class="btn ghost" ${act("bodyNew")}>Hesapla</button>`}</section>`;
+  const x = bodyList()[0], gizli = store.get(bodyKey() + "-gizli") === "1";
+  return html`<section class="in"><div class="bodyhead"><h2>Vücut kitle endeksi</h2>${x && html`<button class="link" ${act("bodyHide")}>${gizli ? "Göster" : "Gizle"}</button>`}</div><p class="hint">Yalnızca sen görürsün.</p>${!x ? html`<button class="btn ghost" ${act("bodyNew")}>Hesapla</button>` : gizli ? html`<p class="price" aria-label="Gizli">•••</p>` : html`${vkiBar(x)}<p class="meta">${dayText(x.day)} · ${num(x.kg)} kg${x.bel ? ` · Bel/boy oranı ${belBoy(x)}` : ""}</p>${durum(x)}<div class="btns"><button class="btn ghost" ${act("bodyNew")}>Yeni ölçü gir</button><button class="link" ${act("body")}>Ayrıntılar</button></div>`}</section>`;
 };
 function bodyActions() {
+  actions.bodyHide = async () => { const k = bodyKey() + "-gizli"; store.set(k, store.get(k) === "1" ? "" : "1"); await render(); };
   const form = () => {
     const last = bodyList()[0] || {}, n = (v) => v ? String(v).replace(".", ",") : "";
     openSheet("Ölçülerim", html`<p class="private">Bu bilgileri senden başkası göremez.</p><div class="two">${field("Boy (cm)", "cm", n(last.cm), html`inputmode="decimal" placeholder="175" autocomplete="off"`)}${field("Kilo (kg)", "kg", n(last.kg), html`inputmode="decimal" placeholder="70,5" autocomplete="off"`)}</div>${field("Bel (cm, isteğe bağlı)", "bel", n(last.bel), html`inputmode="decimal" autocomplete="off"`, "Nefesini verdikten sonra göbeğin hemen üstünden ölç.")}`, {
@@ -124,7 +141,7 @@ function bodyActions() {
       <div class="btns"><button type="button" class="btn" ${act("bodyNew")}>Yeni ölçü gir</button><button type="button" class="link" ${act("bodyDel")}>Ölçülerimi sil</button></div>`);
   };
   actions.bodyNew = () => store.get(bodyKey() + "-uyari") ? form() : ask("Senden başkası göremez", "Gireceğin boy, kilo ve bel ölçüsünü yalnızca sen görürsün. Yönetici ve antrenörler de göremez. Bilgiler sadece bu telefonda durur, hiçbir yere gönderilmez. Telefon değiştirirsen veya uygulamayı silersen kaybolur.", "Anladım, devam et", () => { store.set(bodyKey() + "-uyari", "1"); form(); });
-  actions.bodyDel = () => ask("Ölçülerimi sil", "Bu telefondaki bütün ölçülerin silinir. Geri alınamaz.", "Sil", async () => { localStorage.removeItem(bodyKey()); localStorage.removeItem(bodyKey() + "-uyari"); await done("Ölçülerin silindi"); });
+  actions.bodyDel = () => ask("Ölçülerimi sil", "Bu telefondaki bütün ölçülerin silinir. Geri alınamaz.", "Sil", async () => { bodyClear(); await done("Ölçülerin silindi"); });
 }
 function boardActions(d, uid) {
   if (uid === S.me.id) actions.goal = () => {
@@ -476,7 +493,7 @@ const common = {
   phone: () => openSheet("Telefonum", phoneField(S.me.phone, PHONE_WHY), { submit: async (v) => { await api.setPhone(readPhone(v)); S.me = await api.me() || S.me; await done("Telefonun kaydedildi"); } }),
   async copy(v) { await navigator.clipboard.writeText(v); toast("Kopyalandı"); },
   async logout() { if (!api.demo) await unsubscribe().catch(() => {}); await api.signOut(); store.set("rz5-ben", ""); sheet.close(); S.me = null; S.member = null; S.auth = "giris"; await render(); },
-  delMe: () => ask("Hesabını sil", "Koşuların, sürelerin ve hedeflerin silinir. Geri alınamaz. Kayıt formuyla katıldığın etkinliklerin kaydı düzenleyende kalır.", "Hesabımı sil", async () => { await api.delMember(S.me.id); try { localStorage.removeItem(bodyKey()); localStorage.removeItem(bodyKey() + "-uyari"); } catch { /* gizli mod */ } await common.logout(); }),
+  delMe: () => ask("Hesabını sil", "Koşuların, sürelerin ve hedeflerin silinir. Geri alınamaz. Kayıt formuyla katıldığın etkinliklerin kaydı düzenleyende kalır.", "Hesabımı sil", async () => { await api.delMember(S.me.id); try { bodyClear(); } catch { /* gizli mod */ } await common.logout(); }),
   async asMember() { S.asMember = !S.asMember; pages = {}; if (S.asMember && location.hash.startsWith("#yonetim")) location.hash = "pano"; else await render(); },
   async auth(v) { S.auth = v; await render(); },
   async recheck() { S.me = await api.me(); await render(); if (S.me?.status === "pending") toast("Henüz onaylanmadı"); },
