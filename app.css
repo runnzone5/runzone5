@@ -164,3 +164,4 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .durum summary::after { content: "+"; margin-inline-start: 10px; color: var(--redt); }
 .durum[open] summary::after { content: "–"; }
 .durum p { margin: 10px 0 0; }
+.tip p + .link { margin-inline-start: 0; }

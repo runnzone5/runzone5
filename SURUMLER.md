@@ -3,6 +3,12 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.8.0 (25 Aralık 2026)
+
+- Bildirimi kapalı olan üyeye Pano'da hatırlatma kartı; "Sonra" denirse bir hafta çıkmaz
+- "Koşuya katıldın mı?" sorusu bildirim gelmese de Pano'da görünür
+- Yönetim > Üyeler: bildirimi kapalı olanlar işaretli
+
 ## 1.7.0 (25 Aralık 2026)
 
 - Koşu bitince "Koşuya katıldın mı?" bildirimi. Dokununca hazır km düğmeleriyle koşu ekranı açılır
