@@ -2,6 +2,7 @@ import { VERSION, html, isoDay, addDays, monday, dayText, when, whenE, toInput, 
 const CFG = window.APP_CONFIG || {};
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), sheet = $("#sheet");
+const nabiz = app.innerHTML; // açılıştaki koşan nabız çizgisi index.html'de; sayfa beklerken de aynısı görünür
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* gizli mod */ } } };
 const S = { me: null, member: null, asMember: false, auth: location.hash === "#uye-ol" ? "kayit" : "giris", unread: false, install: null, q: "" };
 let api, actions = {}, token = 0;
@@ -776,7 +777,7 @@ async function render() {
 async function go() {
   if (S.me?.status === "active" && !S.me.must_change_password) {
     const r = route(), c = pages[r]; if (r !== "yonetim-uyeler") S.member = null;
-    paint(r, c?.body ?? html`<section class="in">${empty("Yükleniyor…")}</section>`, c?.acts || {}); scrollTo(0, 0);
+    paint(r, c?.body ?? html([nabiz]), c?.acts || {}); scrollTo(0, 0);
   }
   await render();
 }

@@ -250,3 +250,12 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .me .rozet { position: absolute; right: -9px; bottom: -8px; width: 24px; }
 .me .rozet text { display: none; }
 .rozetler.bes { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.nabiz { position: fixed; inset: 0; margin: auto; width: min(86vw, 420px); height: auto; aspect-ratio: 960 / 372; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.nabiz .n1 { stroke: #ef1c12; stroke-width: 44; opacity: .09; }
+.nabiz .n2 { stroke: #ef1c12; stroke-width: 29; opacity: .16; }
+.nabiz .n3 { stroke: #ef1c12; stroke-width: 17; }
+.nabiz .n4 { stroke: #ff9b93; stroke-width: 5; }
+.nabiz .n5 { stroke: #fff6f2; stroke-width: 9; stroke-dasharray: 9 200; }
+.nabiz .kosan { stroke: var(--ink); stroke-width: 7; }
+.nabiz circle { fill: var(--ink); stroke: none; }
+@media (prefers-reduced-motion: reduce) { .nabiz .isik { display: none; } }

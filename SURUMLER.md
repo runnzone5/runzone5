@@ -3,6 +3,11 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.16.0 (26 Aralık 2026)
+
+- Açılışta ve sayfa beklerken "Yükleniyor" yazısı yerine ortada nabız çizgisi; ışıkla birlikte minik bir koşucu ilerler
+- Telefonunda hareketi azaltan kişide çizgi sabit durur
+
 ## 1.15.0 (25 Aralık 2026)
 
 - Pano'da Ödüllerim: haftalık bağlılık (4, 8, 12, 26, 52 hafta) ve aylık km (50, 100, 150) rozetleri
