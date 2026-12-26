@@ -3,6 +3,9 @@ const CFG = window.APP_CONFIG || {};
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), sheet = $("#sheet");
 const nabiz = app.innerHTML; // açılıştaki koşan nabız çizgisi index.html'de; sayfa beklerken de aynısı görünür
+// Koşucu açılışta turunu bitirsin; veriler o sırada yüklenir. Bildirimden (adresi # ile) gelen beklemez.
+const TUR = 1.2, tur = !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches && $(".nabiz", app)?.getCurrentTime;
+let lap = tur ? new Promise((ok) => setTimeout(ok, Math.max(0, TUR - $(".nabiz", app).getCurrentTime()) * 1000)) : null;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* gizli mod */ } } };
 const S = { me: null, member: null, asMember: false, auth: location.hash === "#uye-ol" ? "kayit" : "giris", unread: false, install: null, q: "" };
 let api, actions = {}, token = 0;
@@ -765,6 +768,7 @@ async function render() {
   const r = route(); if (r !== "yonetim-uyeler") S.member = null;
   actions = {}; let body;
   try { body = await views[r](); } catch (x) { console.error(x); body = html`<section class="in">${empty(x.message)}<button class="btn" ${act("retry")}>Tekrar dene</button></section>`; actions.retry = render; }
+  await lap;
   // Parmak ekrandayken sayfayı değiştirmek kaydırmayı yarıda keser; bırakmasını bekle.
   for (let i = 0; drag && i < 60 && t === token; i++) await new Promise((ok) => setTimeout(ok, 50));
   if (t !== token) return;
@@ -825,6 +829,7 @@ document.addEventListener("visibilitychange", async () => {
 });
 const ASK = /^#?kosu-(\d{4}-\d\d-\d\d)$/;
 async function openPage(p) {
+  lap = null;
   const ask = ASK.exec(p); if (ask) { S.ask = ask[1]; p = "pano"; }
   if (p === "program") { S.prog = S.at = null; S.per = "week"; }
   if (S.me && S.me.status !== "active") { try { S.me = await api.me(); } catch (x) { console.error(x); } }
@@ -851,6 +856,7 @@ function syncPush() { if (!api.demo && ["active", "pending"].includes(S.me?.stat
       navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim", "pano", "program", "etkinlikler", "yonetim-etkinlikler"].includes(e.data) || ASK.test(e.data)) { openPage(e.data); } });
     }
     api = await (await import(live ? "./api.js" : "./demo.js")).create();
-    S.me = await api.me(); await render(); syncPush();
+    S.me = await api.me(); if (S.me?.status !== "active") await lap;
+    await render(); syncPush();
   } catch (x) { console.error(x); app.innerHTML = html`<main class="auth"><div class="brand"><h1>Bağlanamadık</h1><p>${x.message || "İnternetini kontrol et."}</p></div><a class="btn" href="">Tekrar dene</a></main>`; }
 })();

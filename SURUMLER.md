@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.16.1 (26 Aralık 2026)
+
+- Koşucu hızlandı: turu 1,2 saniye ve her açılışta tamamlanıyor; bildirimden gelen beklemiyor
+
 ## 1.16.0 (26 Aralık 2026)
 
 - Açılışta ve sayfa beklerken "Yükleniyor" yazısı yerine ortada nabız çizgisi; ışıkla birlikte minik bir koşucu ilerler
