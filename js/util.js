@@ -125,7 +125,7 @@ export function awards(log, today = isoDay()) {
 // Yarış takvimi: uygulama ve herkese açık yarislar.html ortak kullanır
 export const KAYNAK = { tr: ["Team Runbo", "https://teamrunbo.com/yaristakvimimiz/"], kn: ["Koşu Ne Zaman", "https://kosunezaman.com/"], pt: ["Passtiming", "https://www.passtiming.org/yarisma-takvimi"], ta: ["TAF Koşu", "https://kosu.taf.org.tr/"] };
 export const daysLeft = (d) => Math.round((new Date(d) - new Date(isoDay())) / 864e5);
-export const raceDays = (r, o) => !r.end_day ? dayText(r.day, o) : r.end_day.slice(0, 7) === r.day.slice(0, 7) ? `${+r.day.slice(8)}-${dayText(r.end_day, o)}` : `${dayText(r.day)} - ${dayText(r.end_day, o)}`;
+export const raceDays = (r, { weekday, ...o } = {}) => !r.end_day ? dayText(r.day, Object.keys(o).length ? { ...o, ...(weekday && { weekday }) } : undefined) : r.end_day.slice(0, 7) === r.day.slice(0, 7) ? `${+r.day.slice(8)}-${dayText(r.end_day, Object.keys(o).length ? o : undefined)}` : `${dayText(r.day)} - ${dayText(r.end_day, Object.keys(o).length ? o : undefined)}`;
 export const isNew = (r) => !!r.fresh_on && r.fresh_on > addDays(isoDay(), -7);
 export const raceTags = (r) => html`${r.cancelled && html`<em class="tag iptal">İptal</em>`}${r.club_id && html`<em class="tag declared">Grup yarışı</em>`}${isNew(r) && html`<em class="tag yeni">Yeni</em>`}${r.tbc && html`<em class="tag">Tarih kesin değil</em>`}`;
 export const raceKey = (r) => `${r.name} ${r.city} ${r.place} ${r.dist}`.toLocaleLowerCase("tr");
@@ -135,7 +135,7 @@ export const cityList = (list) => { const n = {}; list.forEach((r) => { if (r.ci
 // Arama ve şehir süzgeci: listeyi yeniden çizmeden gizler
 export const filterRaces = (root, q, city) => {
   q = q.trim().toLocaleLowerCase("tr"); let n = 0;
-  root.querySelectorAll(".yarislar li").forEach((l) => { l.hidden = !l.dataset.s.includes(q) || (!!city && l.dataset.c !== city); if (!l.hidden) n++; });
+  root.querySelectorAll(".aylik li").forEach((l) => { l.hidden = !l.dataset.s.includes(q) || (!!city && l.dataset.c !== city); if (!l.hidden) n++; });
   root.querySelectorAll(".aylik").forEach((s) => { s.hidden = !s.querySelector("li:not([hidden])"); });
   const e = root.querySelector(".yok-yaris"); if (e) e.hidden = n > 0;
 };

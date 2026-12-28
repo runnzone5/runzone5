@@ -294,3 +294,6 @@ dialog .next { width: 100%; border: 0; font: inherit; text-align: start; }
 .kaynak { margin-top: 28px; }
 .kaynaklar li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; }
 .kaynaklar span { color: var(--mute); }
+.suz label { display: grid; gap: 6px; margin: 0; }
+.etiket:not(:has(*)) { display: none; }
+@media (max-width: 374px) { .tabs a { font-size: 11px; } .tabs svg { width: 24px; height: 24px; } }

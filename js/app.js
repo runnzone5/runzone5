@@ -110,7 +110,7 @@ function raceActions(list) {
       <ul class="info yinfo">${(r.place || r.city) && info("📍", "Yer", r.place || r.city)}${r.dist && info("📏", "Mesafeler", r.dist)}${info(r.kind === "yol" ? "🛣️" : "⛰️", "Tür", r.kind === "yol" ? "Yol" : "Trail")}</ul>
       ${r.club_id && html`<button type="button" class="next" ${act("raceClub")}><strong>RunZone5 bu yarışta</strong><span>Grup, kod ve servis bilgisi için dokun</span></button>`}
       ${r.url && html`<a class="btn ${r.picked && !r.registered ? "" : "ghost"}" href="${r.url}" target="_blank" rel="noopener">Yarış sayfasını aç</a>`}
-      ${!r.picked ? html`<button type="button" class="btn" ${act("raceAdd", r.id)}>Listeme ekle</button><button type="button" class="btn ghost" ${act("raceReg", r.id)}>Kayıt oldum</button>` : r.registered ? html`<button type="button" class="btn ghost" ${act("raceUnreg", r.id)}>Kaydım yok, işareti kaldır</button>` : html`<button type="button" class="btn" ${act("raceReg", r.id)}>Kayıt oldum</button>`}
+      ${!r.picked ? html`<button type="button" class="btn" ${act("raceAdd", r.id)}>Listeme ekle</button><button type="button" class="btn ghost" ${act("raceReg", r.id)}>Kayıt oldum</button>` : r.registered ? html`<button type="button" class="btn ghost" ${act("raceUnreg", r.id)}>Kaydım yok, işareti kaldır</button>` : html`<button type="button" class="btn ${r.url ? "ghost" : ""}" ${act("raceReg", r.id)}>Kayıt oldum</button>`}
       ${r.picked && html`<button type="button" class="link" ${act("raceDrop", r.id)}>Listemden çıkar</button>`}`);
   };
 }
