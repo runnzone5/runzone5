@@ -1,5 +1,5 @@
 // Sürüm değişince sw.js içindeki CACHE ve SURUMLER.md de güncellenir.
-export const VERSION = "1.17.0";
+export const VERSION = "1.18.0";
 // Güvenli HTML: ${} içindeki her değer kaçışlanır; iç içe html`` ve diziler olduğu gibi kalır.
 class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
 const esc = (v) => v instanceof Safe ? v.s : Array.isArray(v) ? v.map(esc).join("")
@@ -121,3 +121,22 @@ export function awards(log, today = isoDay()) {
   }
   return { streak, best, week: weeks[now]?.size || 0, rest: !used.has(now.slice(0, 7)), km: months[today.slice(0, 7)] || 0, earned: earned.sort((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0) };
 }
+
+// Yarış takvimi: uygulama ve herkese açık yarislar.html ortak kullanır
+export const KAYNAK = { tr: ["Team Runbo", "https://teamrunbo.com/yaristakvimimiz/"], kn: ["Koşu Ne Zaman", "https://kosunezaman.com/"], pt: ["Passtiming", "https://www.passtiming.org/yarisma-takvimi"], ta: ["TAF Koşu", "https://kosu.taf.org.tr/"] };
+export const daysLeft = (d) => Math.round((new Date(d) - new Date(isoDay())) / 864e5);
+export const raceDays = (r, o) => !r.end_day ? dayText(r.day, o) : r.end_day.slice(0, 7) === r.day.slice(0, 7) ? `${+r.day.slice(8)}-${dayText(r.end_day, o)}` : `${dayText(r.day)} - ${dayText(r.end_day, o)}`;
+export const isNew = (r) => !!r.fresh_on && r.fresh_on > addDays(isoDay(), -7);
+export const raceTags = (r) => html`${r.cancelled && html`<em class="tag iptal">İptal</em>`}${r.club_id && html`<em class="tag declared">Grup yarışı</em>`}${isNew(r) && html`<em class="tag yeni">Yeni</em>`}${r.tbc && html`<em class="tag">Tarih kesin değil</em>`}`;
+export const raceKey = (r) => `${r.name} ${r.city} ${r.place} ${r.dist}`.toLocaleLowerCase("tr");
+// Aylara bölünmüş liste; row her yarışın satırını verir
+export const byMonth = (list, row) => [...new Set(list.map((r) => r.day.slice(0, 7)))].map((m) => html`<section class="aylik"><h3 class="ay">${dayText(m + "-01", { month: "long", year: "numeric" })}</h3><ul class="yarislar">${list.filter((r) => r.day.startsWith(m)).map((r) => html`<li data-s="${raceKey(r)}" data-c="${r.city}"><time datetime="${r.day}"><b>${+r.day.slice(8)}${r.end_day ? html`<small>-${+r.end_day.slice(8)}</small>` : ""}</b>${dayText(r.day, { weekday: "short" })}</time>${row(r)}</li>`)}</ul></section>`);
+export const cityList = (list) => { const n = {}; list.forEach((r) => { if (r.city) n[r.city] = (n[r.city] || 0) + 1; }); return Object.entries(n).sort((a, b) => a[0].localeCompare(b[0], "tr")); };
+// Arama ve şehir süzgeci: listeyi yeniden çizmeden gizler
+export const filterRaces = (root, q, city) => {
+  q = q.trim().toLocaleLowerCase("tr"); let n = 0;
+  root.querySelectorAll(".yarislar li").forEach((l) => { l.hidden = !l.dataset.s.includes(q) || (!!city && l.dataset.c !== city); if (!l.hidden) n++; });
+  root.querySelectorAll(".aylik").forEach((s) => { s.hidden = !s.querySelector("li:not([hidden])"); });
+  const e = root.querySelector(".yok-yaris"); if (e) e.hidden = n > 0;
+};
+export const raceFilter = (list, q, city) => html`<div class="suz"><label class="search">Yarış ara<input id="yq" type="search" value="${q}" placeholder="Ad, şehir veya mesafe"></label><label>Şehir<select id="yc"><option value="">Hepsi</option>${cityList(list).map(([c, n]) => html`<option value="${c}" ${c === city ? html`selected` : ""}>${c} (${n})</option>`)}</select></label></div>`;

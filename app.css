@@ -267,3 +267,30 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .social .garmin svg { width: 62px; height: 18px; }
 .social strong { font: 700 20px/1.1 BC, sans-serif; }
 @media (max-width: 359px) { .social { gap: 8px; } .social a { padding-inline: 10px; gap: 8px; } .social .garmin { gap: 5px; } .social .garmin svg { width: 50px; } .social strong { font-size: 18px; } }
+.seg.uc { grid-template-columns: 1fr 1fr 1.4fr; }
+.suz { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; align-items: end; margin-bottom: 8px; }
+.suz .search { margin: 0; }
+.suz select, .suz input { width: 100%; min-width: 0; }
+.yarislar li { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.yarislar li:first-child { border-top: 2px solid var(--ink); }
+.yarislar li[hidden], .aylik[hidden] { display: none; }
+.yarislar time { display: grid; justify-items: center; color: var(--mute); font-size: 14px; line-height: 1.2; }
+.yarislar time b { color: var(--redt); font: 700 28px/1 BC, sans-serif; white-space: nowrap; }
+.yarislar time small { font-size: 18px; }
+.yarislar .ad { display: block; min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; }
+.yarislar .ad strong { display: block; font: 700 21px/1.2 BC, sans-serif; overflow-wrap: anywhere; }
+.yarislar .ad span { display: block; color: var(--mute); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.yarislar .tag { display: inline-block; margin: 5px 6px 0 0; }
+.yarislar .sec { width: 46px; height: 46px; border: 2px solid var(--line); border-radius: 50%; background: none; color: var(--redt); font-size: 24px; line-height: 1; }
+.yarislar .sec[aria-pressed=true] { border-color: #17663f; background: #17663f; color: #fff; font-size: 20px; }
+.yarislar.yeniler li { grid-template-columns: 1fr; }
+.tag.yeni { background: #1d5fa8; color: #fff; }
+.tag.iptal { background: var(--ink); color: var(--bg); }
+.etiket { display: flex; flex-wrap: wrap; gap: 8px; }
+.yinfo { margin: 6px 0; }
+.yinfo li { display: flex; gap: 12px; padding: 7px 0; }
+.yinfo b { display: block; font-size: 14px; color: var(--mute); }
+dialog .next { width: 100%; border: 0; font: inherit; text-align: start; }
+.kaynak { margin-top: 28px; }
+.kaynaklar li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; }
+.kaynaklar span { color: var(--mute); }

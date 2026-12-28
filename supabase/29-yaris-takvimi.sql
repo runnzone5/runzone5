@@ -3,6 +3,7 @@ create table public.race_calendar (
   id bigint generated always as identity primary key,
   name text not null check (char_length(name) between 1 and 120),
   day date not null,
+  end_day date check (end_day > day),
   city text not null default '',
   place text not null default '',
   kind text not null check (kind in ('yol', 'trail')),
@@ -46,7 +47,7 @@ grant all on public.race_calendar, public.race_picks, public.race_scans to servi
 create function public.public_races() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'races', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'day', day, 'city', city, 'place', place, 'kind', kind, 'dist', dist, 'url', url, 'tbc', tbc, 'cancelled', cancelled, 'fresh_on', fresh_on) order by day, name), '[]')
+    'races', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'day', day, 'end_day', end_day, 'city', city, 'place', place, 'kind', kind, 'dist', dist, 'url', url, 'tbc', tbc, 'cancelled', cancelled, 'fresh_on', fresh_on) order by day, name), '[]')
       from public.race_calendar where active and day >= (now() at time zone 'Europe/Istanbul')::date and src - 'rz' <> '{}'::jsonb),
     'scan', (select jsonb_build_object('at', at, 'report', report) from public.race_scans order by id desc limit 1))
 $$;

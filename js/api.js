@@ -1,4 +1,5 @@
 // Supabase veri katmanı. demo.js aynı işlevleri örnek veriyle sunar.
+import { isoDay } from "./util.js";
 const C = window.APP_CONFIG || {};
 const TR = [
   [/session.*(not found|missing)/i, "Oturumun kapanmış, yeniden giriş yap"],
@@ -44,6 +45,21 @@ export async function create() {
     sessions: async (from, to) => ok(await sb.from("sessions").select("*").gte("day", from).lte("day", to).order("day").order("start_time")),
     saveSession: save("sessions"), delSession: del("sessions"),
     addSessions: async (list) => ok(await sb.from("sessions").insert(list)),
+    // Yarış takvimi: yaklaşanlar + üyenin seçtikleri (listeden kalksa bile)
+    calendar: async () => {
+      const [a, p] = await Promise.all([sb.from("race_calendar").select("*").eq("active", true).gte("day", isoDay()).order("day").order("name").limit(1000), sb.from("race_picks").select("registered,race:race_calendar(*)")]);
+      const picks = ok(p).filter((x) => x.race?.day >= isoDay()), list = ok(a);
+      picks.forEach(({ race, registered }) => { const r = list.find((x) => x.id === race.id); if (r) Object.assign(r, { picked: true, registered }); else list.push({ ...race, picked: true, registered }); });
+      return list.sort((x, y) => x.day < y.day ? -1 : x.day > y.day ? 1 : 0);
+    },
+    myRaces: async () => ok(await sb.from("race_picks").select("registered,race:race_calendar(*)")).filter((x) => x.race?.day >= isoDay()).map((x) => ({ ...x.race, picked: true, registered: x.registered })).sort((a, b) => a.day < b.day ? -1 : 1),
+    setPick: async (race_id, registered) => ok(await (registered == null ? sb.from("race_picks").delete().eq("race_id", race_id) : sb.from("race_picks").upsert({ race_id, registered }))),
+    lastScan: async () => ok(await sb.from("race_scans").select("*").order("id", { ascending: false }).limit(1))[0],
+    scanRaces: async () => {
+      const { data, error } = await sb.functions.invoke("yarislar", { body: {} });
+      if (error) throw new Error((await error.context?.json?.().catch(() => null))?.error || "Tarama yapılamadı, tekrar dene");
+      return data;
+    },
     races: async () => ok(await sb.from("races").select("*").order("day").order("id")),
     saveRace: save("races"), delRace: del("races"),
 

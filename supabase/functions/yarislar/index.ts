@@ -1,7 +1,7 @@
 // Yarış takvimi taraması: her sabah 07.00'de zamanlayıcı, ayrıca Yönetim'deki "Şimdi tara" çağırır.
 // Aynı yarışı tekrar eklemez; bir kaynak okunamazsa o kaynaktaki yarışlara dokunmaz.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { bundle, clubKind, kosunezaman, merge, passtiming, runbo, same, taf } from "./tara.js";
+import { bundle, clubCity, clubKind, kosunezaman, merge, passtiming, runbo, same, taf, wanted } from "./tara.js";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const reply = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -44,13 +44,13 @@ Deno.serve(async (req) => {
     const report: Row = {}, found: Row[] = [];
     await Promise.all(Object.entries(SITES).map(async ([k, f]) => {
       try {
-        const l = (await f()).filter((r) => r.day >= today);
+        const l = (await f()).filter((r) => r.day >= today && wanted(r));
         if (!l.length) throw new Error("Yarış bulunamadı");
         report[k] = { n: l.length }; found.push(...l);
       } catch (e) { console.error(k, e); report[k] = { error: String((e as Error).message ?? e).slice(0, 120) }; }
     }));
     const club: Row[] = ok(await db.from("races").select("id,name,day,place,url").gte("day", today));
-    found.push(...club.map((c) => ({ src: "rz", key: String(c.id), name: c.name, day: c.day, city: "", place: c.place, kind: clubKind(c.name), dist: "", url: c.url, rank: 0 })));
+    found.push(...club.map((c) => ({ src: "rz", key: String(c.id), name: c.name, day: c.day, city: clubCity(c.name), place: c.place, kind: clubKind(c.name), dist: "", url: c.url, rank: 0 })));
     const list: Row[] = merge(found as never[]).sort((a: Row, b: Row) => a.day < b.day ? -1 : 1);
     if (dry) return reply({ report, n: list.length, list });
 
@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
       // Bugün okunamayan kaynağın eski anahtarını koru
       const src = { ...r.src }; if (o) for (const s of Object.keys(o.src)) if (report[s]?.error && !src[s]) src[s] = o.src[s];
       const row = { ...r, src, club_id: r.src.rz ? +r.src.rz[0] : null, active: true, seen_on: today };
-      if (o) ups.push({ ...o, ...row }); else fresh.push({ ...row, fresh_on: first ? null : today });
+      if (o) ups.push({ ...o, ...row }); else if (!r.cancelled) fresh.push({ ...row, fresh_on: first ? null : today });
     });
     const bad = Object.keys(report).filter((k) => report[k].error);
     // Kaynaklarından kalkan yarış 3 gün görünmezse listeden düşer (seçenler görmeye devam eder)

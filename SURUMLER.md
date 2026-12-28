@@ -3,6 +3,13 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.18.0 (28 Aralık 2026)
+
+- Yeni sekme: Yarışlar. Türkiye'deki yarışlar Yol ve Trail olarak ayrılır, arama ve şehir süzgeci var
+- Üye yarış seçer, Pano'da "Yarışlarım" altında geri sayımla görür; kayıt olunca "Kayıt olundu" işaretler
+- Her sabah 07.00'de Team Runbo, Koşu Ne Zaman, Passtiming ve TAF taranır; yeni yarışta program görevlilerine bildirim gider
+- Herkese açık takvim sayfası: yarislar.html
+
 ## 1.17.0 (28 Aralık 2026)
 
 - Misafir sayfasında ve üyenin Pano'sunda logolu "Bizi takip et" bölümü: Instagram, Strava, Garmin Connect, TikTok, sohbet grubu

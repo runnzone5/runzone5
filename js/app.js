@@ -1,4 +1,4 @@
-import { VERSION, html, isoDay, addDays, monday, dayText, when, whenE, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv, money, parsePhone, fmtPhone, parseIban, fmtIban, STEPS, payBox, peopleFields, bindPeople, readGuests, party, insta, SOSYAL, socialView, sponsorView, lines, until, linked, BOLUM, layoutOf, awards, SERI, AYLIK, EN_AZ } from "./util.js";
+import { VERSION, html, isoDay, addDays, monday, dayText, when, whenE, toInput, fromInput, num, parseKm, DIST, fmtTime, parseTime, csv, money, parsePhone, fmtPhone, parseIban, fmtIban, STEPS, payBox, peopleFields, bindPeople, readGuests, party, insta, SOSYAL, socialView, sponsorView, lines, until, linked, BOLUM, layoutOf, awards, SERI, AYLIK, EN_AZ, KAYNAK, daysLeft, raceDays, raceTags, byMonth, filterRaces, raceFilter } from "./util.js";
 const CFG = window.APP_CONFIG || {};
 const $ = (s, r = document) => r.querySelector(s);
 const app = $("#app"), sheet = $("#sheet");
@@ -7,7 +7,7 @@ const nabiz = app.innerHTML; // açılıştaki koşan nabız çizgisi index.html
 const TUR = 1.2, tur = !location.hash && !matchMedia("(prefers-reduced-motion: reduce)").matches && $(".nabiz", app)?.getCurrentTime;
 let lap = tur ? new Promise((ok) => setTimeout(ok, Math.max(0, TUR - $(".nabiz", app).getCurrentTime()) * 1000)) : null;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* gizli mod */ } } };
-const S = { me: null, member: null, asMember: false, auth: location.hash === "#uye-ol" ? "kayit" : "giris", unread: false, install: null, q: "" };
+const S = { me: null, member: null, asMember: false, auth: location.hash === "#uye-ol" ? "kayit" : "giris", unread: false, install: null, q: "", rq: "", rc: "" };
 let api, actions = {}, token = 0;
 
 const isAdmin = () => S.me?.role === "admin" && !S.asMember;
@@ -86,7 +86,7 @@ function boardView(d, own) {
       <div class="month"><span>Bu ay <b>${num(mo)}${gm ? html` / ${num(gm)}` : ""} km</b></span>${gm || !own ? html`<span>${rest(mo, gm)}</span>` : ""}</div>
       ${(own || can("hedefler")) && html`<button class="btn" ${act("run")}>Koşu ekle</button>`}${own && html`<button class="btn ghost" ${act("goal")}>${gw || gm ? "Hedefimi değiştir" : "Hedefimi belirle"}</button>`}
     </div></section>
-    ${awardView(awards(d.log), own)}
+    ${d.races || ""}${awardView(awards(d.log), own)}
     <section class="in"><h2>En iyi süreler</h2><div class="bests">${Object.entries(DIST).map(([k, [name, km]]) => {
       const b = d.bests.find((x) => x.distance === k);
       return html`<button ${act("best", k)}><span>${name}</span><strong>${b ? fmtTime(b.seconds) : "Ekle"}</strong><small>${b ? `${fmtTime(Math.round(b.seconds / km))} /km` : "Süre girilmedi"}</small></button>`;
@@ -94,6 +94,28 @@ function boardView(d, own) {
     <section class="in"><h2>Son koşu</h2>${d.runs.length ? html`<ul class="rows">${runRow(d.runs[0])}</ul>${d.runs.length > 1 && html`<button class="link" ${act("runs")}>Önceki koşular</button>`}` : empty(own ? "İlk koşunu ekle, haftalık toplamın burada büyüsün." : "Kayıtlı koşu yok.")}</section>
     <section class="in"><h2>Son 4 hafta</h2><div class="bars small ${gw ? "goal" : ""}">${weeks.map(([m, km]) => html`<div><span>${m === mon ? "Bu hafta" : dayText(m, { day: "numeric", month: "short" })}</span><i><b class="${gw && km >= gw ? "hit" : ""}" style="width:${km / max * 100}%"></b></i><strong>${num(km)} km</strong>${mark(km, m === mon)}</div>`)}</div></section>`;
 }
+// Yarış takvimi ------------------------------------------------------------
+const kalan = (d) => { const n = daysLeft(d); return n > 0 ? `${n} gün kaldı` : n === 0 ? "Bugün" : "Sürüyor"; };
+function raceActions(list) {
+  const set = async (id, v, msg) => { await api.setPick(+id, v); sheet.close(); await render(); toast(msg); };
+  actions.pick = async (id) => { const r = list.find((x) => x.id == id); if (r.picked && r.registered) return actions.race(id); await set(id, r.picked ? null : false, r.picked ? "Listenden çıkarıldı" : "Listene eklendi"); };
+  actions.raceReg = (id) => set(id, true, "Kayıt olundu olarak işaretlendi");
+  actions.raceUnreg = (id) => set(id, false, "Kayıt işareti kaldırıldı");
+  actions.raceDrop = (id) => set(id, null, "Listenden çıkarıldı");
+  actions.raceAdd = (id) => set(id, false, "Listene eklendi");
+  actions.raceClub = async () => { sheet.close(); S.prog = "yaris"; location.hash = "program"; };
+  actions.race = (id) => {
+    const r = list.find((x) => x.id == id);
+    openSheet(r.name, html`<p class="meta">${raceDays(r, { day: "numeric", month: "long", year: "numeric", weekday: "long" })} · ${kalan(r.day)}</p><div class="etiket">${raceTags(r)}${r.registered && html`<em class="tag approved">Kayıt olundu ✓</em>`}</div>
+      <ul class="info yinfo">${(r.place || r.city) && info("📍", "Yer", r.place || r.city)}${r.dist && info("📏", "Mesafeler", r.dist)}${info(r.kind === "yol" ? "🛣️" : "⛰️", "Tür", r.kind === "yol" ? "Yol" : "Trail")}</ul>
+      ${r.club_id && html`<button type="button" class="next" ${act("raceClub")}><strong>RunZone5 bu yarışta</strong><span>Grup, kod ve servis bilgisi için dokun</span></button>`}
+      ${r.url && html`<a class="btn ${r.picked && !r.registered ? "" : "ghost"}" href="${r.url}" target="_blank" rel="noopener">Yarış sayfasını aç</a>`}
+      ${!r.picked ? html`<button type="button" class="btn" ${act("raceAdd", r.id)}>Listeme ekle</button><button type="button" class="btn ghost" ${act("raceReg", r.id)}>Kayıt oldum</button>` : r.registered ? html`<button type="button" class="btn ghost" ${act("raceUnreg", r.id)}>Kaydım yok, işareti kaldır</button>` : html`<button type="button" class="btn" ${act("raceReg", r.id)}>Kayıt oldum</button>`}
+      ${r.picked && html`<button type="button" class="link" ${act("raceDrop", r.id)}>Listemden çıkar</button>`}`);
+  };
+}
+// Pano'da üyenin seçtiği yarışlar
+const raceCard = (list) => html`<section class="in benim"><h2>Yarışlarım</h2>${list.length ? html`<ul class="yarislar">${list.slice(0, 4).map((r) => html`<li><time datetime="${r.day}"><b>${+r.day.slice(8)}</b>${dayText(r.day, { month: "short" })}</time><button class="ad" ${act("race", r.id)}><strong>${r.name}</strong><span>${[kalan(r.day), r.city].filter(Boolean).join(" · ")}</span>${r.cancelled ? html`<em class="tag iptal">İptal</em>` : ""}<em class="tag ${r.registered ? "approved" : ""}">${r.registered ? "Kayıt olundu ✓" : "Henüz kayıt olmadın"}</em></button></li>`)}</ul>${list.length > 4 ? html`<a class="link" href="#yarislar">Hepsini gör (${list.length})</a>` : ""}` : html`<a class="next" href="#yarislar"><strong>Bu yıl hangi yarışlardasın?</strong><span>Takvimden seç, burada geri sayım başlasın</span></a>`}</section>`;
 // Ödüller ------------------------------------------------------------------
 const ZONE = { 4: "#a9b4bd", 8: "#3d8fe0", 12: "#2fb378", 26: "#f59a33", 52: "#ec3d33", 50: "#3d8fe0", 100: "#f59a33", 150: "#ec3d33" };
 const badge = (kind, n, on) => html`<svg class="rozet ${on ? "" : "yok"}" style="--c:${ZONE[n]}" viewBox="0 0 100 108" aria-hidden="true">${kind === "hafta"
@@ -304,7 +326,8 @@ function askCard(list, runs) {
 // Üye ekranları ---------------------------------------------------------------
 const views = {
   async pano() {
-    const [d, ev, an, inf, ses] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info(), api.sessions(addDays(isoDay(), -1), isoDay())]);
+    const [d, ev, an, inf, ses, mine] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info(), api.sessions(addDays(isoDay(), -1), isoDay()), api.myRaces()]);
+    raceActions(mine); d.races = raceCard(mine);
     boardActions(d, S.me.id); bodyActions(); setUnread(an); newAwards(awards(d.log));
     const codes = inf.codes.filter((c) => !c.valid_until || c.valid_until >= isoDay());
     actions.codes = () => openSheet("İndirim kodları", html`<ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button type="button" class="code" ${act("copyCode", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>`);
@@ -325,6 +348,19 @@ const views = {
     return html`<section class="in"><h1>Program</h1>${progTabs()}<div class="chips per">${[["week", "Haftalık"], ["month", "Aylık"]].map(([k, t]) => html`<button ${act("per", k)} aria-pressed="${String(kind === k)}">${t}</button>`)}</div>
       <div class="span">${arrow(-1, "‹", "Önceki")}<strong>${spanText(kind, from)}</strong>${arrow(1, "›", "Sonraki")}</div>
       ${next.length ? html`<ul class="prog">${next.map((s, i) => sessionItem(s, false, !i))}</ul>` : empty(b < today ? "Bu tarihler geçti." : kind === "month" ? "Bu ay için program henüz girilmedi." : "Bu hafta için program henüz girilmedi.")}${pastSessions(here.filter((s) => s.day < today))}</section>`;
+  },
+  // Yarış takvimi: Yol, Trail ve üyenin kendi listesi
+  async yarislar() {
+    const [all, scan] = await Promise.all([api.calendar(), can("program") ? api.lastScan() : null]), kind = S.rk || "yol", mine = all.filter((r) => r.picked), list = kind === "benim" ? mine : all.filter((r) => r.kind === kind);
+    raceActions(all);
+    actions.raceKind = async (k) => { S.rk = k; S.rc = ""; await render(); };
+    actions.scan = async () => { const x = await api.scanRaces(); await render(); toast(x.added ? `${x.added} yeni yarış eklendi` : "Yeni yarış yok"); };
+    const row = (r) => html`<button class="ad" ${act("race", r.id)}><strong>${r.name}</strong><span>${[r.city, r.dist].filter(Boolean).join(" · ")}</span>${raceTags(r)}${r.picked && html`<em class="tag ${r.registered ? "approved" : ""}">${r.registered ? "Kayıt olundu ✓" : "Listemde"}</em>`}</button><button class="sec" ${act("pick", r.id)} aria-pressed="${String(!!r.picked)}" aria-label="${r.name}: ${r.picked ? "listemden çıkar" : "listeme ekle"}">${r.picked ? "✓" : "+"}</button>`;
+    return html`<section class="in"><h1>Yarışlar</h1><div class="seg uc">${[["yol", "Yol"], ["trail", "Trail"], ["benim", `Yarışlarım${mine.length ? ` (${mine.length})` : ""}`]].map(([k, t]) => html`<button ${act("raceKind", k)} aria-pressed="${String(kind === k)}">${t}</button>`)}</div>
+      ${kind !== "benim" ? html`${raceFilter(list, S.rq, S.rc)}<p class="hint">Koşacağın yarışı + ile listene ekle, açılışta Pano'da görünür.</p>` : ""}
+      ${list.length ? html`${byMonth(list, row)}<p class="empty yok-yaris" hidden>Aramana uyan yarış yok.</p>` : empty(kind === "benim" ? "Henüz yarış seçmedin. Yol veya Trail listesinden + ile ekle." : "Yaklaşan yarış yok.")}
+      ${kind !== "benim" ? html`<div class="kaynak"><p class="hint">Bilgiler her sabah 07.00'de bu takvimlerden derlenir: ${Object.values(KAYNAK).map(([n, u], i) => html`${i ? ", " : ""}<a href="${u}" target="_blank" rel="noopener">${n}</a>`)}. Kesin tarih için yarışın kendi sayfasına bak.</p>
+      ${can("program") && html`${scan ? html`<p class="hint">Son tarama ${when(scan.at)}: ${scan.found} yarış, ${scan.added} yeni.${Object.entries(scan.report).filter(([, x]) => x.error).map(([k]) => html` <b>${KAYNAK[k]?.[0]} okunamadı.</b>`)}</p>` : ""}<div class="btns"><button class="btn ghost" ${act("scan")}>Şimdi tara</button><a class="btn ghost" href="yarislar.html" target="_blank" rel="noopener">Takvim sayfası</a></div>`}</div>` : ""}</section>`;
   },
   async etkinlikler() {
     const list = await api.events(), now = new Date(), up = list.filter((e) => new Date(e.starts_at) > now), past = list.filter((e) => new Date(e.starts_at) <= now).reverse();
@@ -728,7 +764,7 @@ async function submitAuth(f) {
 }
 
 // Çizim -----------------------------------------------------------------------
-const TABS = [["pano", "Pano", "M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z"], ["program", "Program", "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4"], ["etkinlikler", "Etkinlikler", "M6 21V4M6 4h12l-3 4 3 4H6"], ["duyurular", "Duyurular", "M4 10v4h3l7 5V5L7 10zM17.5 9a4 4 0 0 1 0 6"]];
+const TABS = [["pano", "Pano", "M4 13h4v7H4zM10 8h4v12h-4zM16 4h4v16h-4z"], ["program", "Program", "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4"], ["yarislar", "Yarışlar", "M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8 20h8M9.5 17h5"], ["etkinlikler", "Etkinlikler", "M6 21V4M6 4h12l-3 4 3 4H6"], ["duyurular", "Duyurular", "M4 10v4h3l7 5V5L7 10zM17.5 9a4 4 0 0 1 0 6"]];
 const ADM = ["yonetim", "Yönetim", "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5"];
 const route = () => {
   let r = location.hash.slice(1); if (!Object.hasOwn(views, r) || (r.startsWith("yonetim") && !sections().length)) r = "pano";
@@ -748,7 +784,7 @@ function paint(r, body, acts) {
   else app.innerHTML = `${top}<main class="${r}${S.slide ? S.slide > 0 ? " from-right" : " from-left" : ""}">${body}</main>${nav}`;
   page = { r, top, nav, body }; S.slide = 0;
   const sub = $(".sub"); if (sub) { sub.scrollLeft = sx; const c = $("[aria-current]", sub); if (c.offsetLeft + c.offsetWidth > sub.scrollLeft + sub.clientWidth || c.offsetLeft < sub.scrollLeft) sub.scrollLeft = c.offsetLeft - 16; }
-  filter();
+  filter(); if (r === "yarislar") filterRaces(app, S.rk === "benim" ? "" : S.rq, S.rk === "benim" ? "" : S.rc);
 }
 async function render() {
   const t = ++token;
@@ -797,7 +833,7 @@ document.addEventListener("click", async (e) => {
   try { await f(b.dataset.id); } catch (x) { console.error(x); toast(x.message, true); } finally { b.disabled = false; }
 });
 document.addEventListener("submit", (e) => { if (e.target.id === "auth") { e.preventDefault(); submitAuth(e.target); } });
-document.addEventListener("input", (e) => { if (e.target.id === "q") { S.q = e.target.value; filter(); } });
+document.addEventListener("input", (e) => { if (e.target.id === "q") { S.q = e.target.value; filter(); } if (e.target.id === "yq" || e.target.id === "yc") { S[e.target.id === "yq" ? "rq" : "rc"] = e.target.value; filterRaces(app, S.rq, S.rc); } });
 addEventListener("hashchange", () => { if (sheet.open) sheet.close(); go(); });
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.install = e; });
 // Sağa sola kaydırınca alttaki sekmeler arasında geçer. Ekran kenarı telefonun geri hareketine bırakılır.
