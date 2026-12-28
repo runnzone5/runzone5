@@ -1,5 +1,5 @@
 // Herkese açık etkinlik kaydı. ?e=KOD: form, #ANAHTAR: kişinin kendi kayıt sayfası.
-import { html, whenE, isoDay, monday, money, parsePhone, payBox, STEPS, peopleFields, bindPeople, readGuests, party, insta, sponsorView, lines, until, linked, layoutOf } from "./util.js";
+import { html, whenE, isoDay, monday, money, parsePhone, payBox, STEPS, peopleFields, bindPeople, readGuests, party, insta, socialView, sponsorView, lines, until, linked, layoutOf } from "./util.js";
 const C = window.APP_CONFIG, root = document.getElementById("kayit"), bar = document.querySelector(".top"), code = new URLSearchParams(location.search).get("e");
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* gizli mod */ } } };
 const key = "rz5-kayit-" + code;
@@ -26,12 +26,13 @@ async function showList() {
     kod: html`${v.codes.length ? html`<h2>Üyelere özel indirim kodları</h2><ul class="rows codes">${v.codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span></div><span class="code"><i aria-hidden="true">•••••</i><small>Kod üyelere açık</small></span></li>`)}</ul>` : ""}`,
     sponsor: html`${sponsorView(v.sponsors)}`,
     kunye: html`${facts.length ? html`<h2>RunZone5 künyesi</h2><dl class="facts">${facts.map((x) => { const i = x.indexOf(":"); return i > 0 ? html`<div><dt>${x.slice(0, i).trim()}</dt><dd>${x.slice(i + 1).trim()}</dd></div>` : html`<div><dd>${x}</dd></div>`; })}</dl>` : ""}`,
+    takip: html`${socialView(v.links) || insta}`,
   };
   const blocks = layoutOf(v.layout).filter((x) => x.on).map((x) => part[x.k]);
   bar.hidden = true; root.className = "vitrin";
   root.innerHTML = html`<section class="hero"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><h1>${v.slogan}</h1>${v.intro && html`<p class="body">${v.intro}</p>`}${join}</div></section><div class="in">
     ${blocks}
-    <div class="join"><h2>Aramıza katıl</h2><p>Kaydını yap, yönetici onaylayınca hepsi açılır.</p>${join}<a class="link" href="./">Zaten üyeyim, giriş yap</a></div>${insta}</div>`;
+    <div class="join"><h2>Aramıza katıl</h2><p>Kaydını yap, yönetici onaylayınca hepsi açılır.</p>${join}<a class="link" href="./">Zaten üyeyim, giriş yap</a></div></div>`;
 }
 async function showForm(other) {
   if (!code) return showList();

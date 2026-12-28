@@ -3,6 +3,11 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.17.0 (28 Aralık 2026)
+
+- Misafir sayfasında ve üyenin Pano'sunda logolu "Bizi takip et" bölümü: Instagram, Strava, Garmin Connect, TikTok, sohbet grubu
+- Yönetim > Tanıtım > Sosyal medya: adresler buradan değişir, her biri için "Misafirler de görsün" seçilir
+
 ## 1.16.1 (26 Aralık 2026)
 
 - Koşucu hızlandı: turu 1,2 saniye ve her açılışta tamamlanıyor; bildirimden gelen beklemiyor

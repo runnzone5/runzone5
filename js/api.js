@@ -81,11 +81,16 @@ export async function create() {
       : sb.from("goals").delete().in("user_id", users).eq("period", period))),
 
     info: async () => {
-      const [a, s, c] = await Promise.all([sb.from("site_info").select("*").maybeSingle(), sb.from("sponsors").select("*").order("sort").order("id"), sb.from("race_codes").select("*").order("valid_until").order("id")]);
-      return { about: "", ...ok(a), sponsors: ok(s), codes: ok(c) };
+      const [a, s, c, l] = await Promise.all([sb.from("site_info").select("*").maybeSingle(), sb.from("sponsors").select("*").order("sort").order("id"), sb.from("race_codes").select("*").order("valid_until").order("id"), sb.from("social_links").select("*")]);
+      return { about: "", ...ok(a), sponsors: ok(s), codes: ok(c), links: ok(l) };
     },
     saveAbout: async (about) => ok(await sb.from("site_info").update({ about }).eq("id", true)),
     saveInfo: async (v) => ok(await sb.from("site_info").update(v).eq("id", true)),
+    saveLinks: async (list) => {
+      const on = list.filter((x) => x.url), off = list.filter((x) => !x.url).map((x) => x.kind);
+      if (on.length) ok(await sb.from("social_links").upsert(on));
+      if (off.length) ok(await sb.from("social_links").delete().in("kind", off));
+    },
     saveCode: save("race_codes"), delCode: del("race_codes"),
     saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
 

@@ -259,3 +259,11 @@ form:has([name=plan] option[value=tempo]:checked) .ptempo, form:has([name=plan] 
 .nabiz .kosan { stroke: var(--ink); stroke-width: 7; }
 .nabiz circle { fill: var(--ink); stroke: none; }
 @media (prefers-reduced-motion: reduce) { .nabiz .isik { display: none; } }
+.social { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.social a { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 10px 14px; border: 2px solid var(--line); border-radius: 6px; color: inherit; text-decoration: none; }
+.social a:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.social svg { flex: none; width: 28px; height: 28px; }
+.social .garmin { gap: 7px; }
+.social .garmin svg { width: 62px; height: 18px; }
+.social strong { font: 700 20px/1.1 BC, sans-serif; }
+@media (max-width: 359px) { .social { gap: 8px; } .social a { padding-inline: 10px; gap: 8px; } .social .garmin { gap: 5px; } .social .garmin svg { width: 50px; } .social strong { font-size: 18px; } }
