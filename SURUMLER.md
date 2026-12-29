@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.21.2 (29 Aralık 2026)
+
+- Yoklamada Pacer'ların yanında vasfı Sosyal Medya olanlar da görünür
+
 ## 1.21.1 (29 Aralık 2026)
 
 - Yoklamada ve gelmeyenler listesinde yalnızca vasfı Pacer olanlar görünür

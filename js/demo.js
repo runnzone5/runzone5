@@ -3,7 +3,7 @@ import { addDays, isoDay, monday, fromInput } from "./util.js";
 export async function create() {
   const today = isoDay(), mon = monday(); let n = 100; const id = () => ++n;
   const people = [["Deniz Örnek", "admin", "active", "Hızlı"], ["Ada Örnek", "member", "active", "Hızlı"], ["Bora Örnek", "member", "active", "Başlangıç"], ["Ceren Örnek", "member", "active", "Başlangıç"], ["Emre Örnek", "member", "frozen", ""], ["Selin Örnek", "member", "pending", ""]]
-    .map(([full_name, role, status, group_name], i) => ({ id: "u" + i, title: i === 1 ? "Coach" : i === 2 || i === 3 ? "Pacer" : null, perms: i === 1 ? ["program", "hedefler"] : [], full_name, role, status, group_name, email: `uye${i}@example.com`, phone: i ? `+90500000000${i}` : null, created_at: fromInput(addDays(today, -i * 9) + "T10:00") }));
+    .map(([full_name, role, status, group_name], i) => ({ id: "u" + i, title: i === 1 ? "Coach" : i === 2 ? "Pacer" : i === 3 ? "Sosyal Medya" : null, perms: i === 1 ? ["program", "hedefler"] : [], full_name, role, status, group_name, email: `uye${i}@example.com`, phone: i ? `+90500000000${i}` : null, created_at: fromInput(addDays(today, -i * 9) + "T10:00") }));
   const S = (d, start_time, title, detail, place, group_name = null, plan = null) => ({ id: id(), day: d, start_time, title, detail, place, group_name, plan });
   const week = (m) => [
     S(addDays(m, 1), "19:30", "İnterval 6 x 800 m", "2 km ısınma, 6 tekrar, aralarda 400 m yavaş koşu.", "Stadyum girişi", "Hızlı"),
@@ -86,7 +86,7 @@ export async function create() {
     info: async () => copy({ about: db.about, ...db.site, codes: db.codes, sponsors: db.sponsors.sort((a, b) => a.sort - b.sort) }), saveAbout: async (t) => { db.about = t; }, saveInfo: async (v) => { Object.assign(db.site, v); }, saveLinks: async (l) => { db.site.links = l.filter((x) => x.url); }, saveCode: save("codes"), delCode: del("codes"), saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
     going: async (a, b) => db.sessions.filter((s) => s.day >= a && s.day <= b).map((s) => { const p = people.filter((x) => db.att[s.id + x.id]?.going); return { session_id: s.id, going: p.length, mine: p.some((x) => x.id === me.id), leads: p.filter((x) => x.title).map((x) => `${x.full_name} (${x.title})`), names: p.map((x) => x.full_name) }; }).filter((x) => x.going),
     setGoing: async (i, going) => { db.att[i + me.id] = { ...db.att[i + me.id], going }; },
-    roll: async (i) => people.filter((p) => p.status === "active" && p.title === "Pacer").map((p) => ({ user_id: p.id, full_name: p.full_name, title: p.title, going: false, came: false, ...db.att[i + p.id] })),
+    roll: async (i) => people.filter((p) => p.status === "active" && ["Pacer", "Sosyal Medya"].includes(p.title)).map((p) => ({ user_id: p.id, full_name: p.full_name, title: p.title, going: false, came: false, ...db.att[i + p.id] })),
     setCame: async (i, u, came) => { db.att[i + u] = { ...db.att[i + u], came }; },
     absentees: async () => ({ taken: 4, list: [{ name: "Ceren Örnek", last: addDays(today, -30), phone: "+905000000003" }, { name: "Bora Örnek", last: null, phone: null }] }),
     todos: async () => copy(db.todos), saveTodo: save("todos"), delTodo: del("todos"),
