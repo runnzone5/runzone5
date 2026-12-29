@@ -100,6 +100,7 @@ Deno.serve(async (req) => {
       const m = r.kind === "kosu" ? { title: r.title, body: r.body, page: `kosu-${r.day}` }
         : r.kind === "seri" ? { title: r.title, body: r.body, page: "pano" }
         : r.kind === "yaris" ? { title: r.title, body: r.body, page: "yarislar" }
+        : r.kind === "dogum" ? { title: r.title, body: r.body, page: "yonetim-dogum" }
         : { title: r.kind === "program" ? "Program" : "Etkinlik", body: `${r.title}\n${r.body}`, page: r.kind === "program" ? "program" : "etkinlikler" };
       jobs.push({ to: subs.data.filter((s) => ids.has(s.user_id)), ttl: 36000, msg: { id: `${r.kind}-${r.id}-${r.day}`, ...m } });
     }
