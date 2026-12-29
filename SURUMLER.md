@@ -3,6 +3,12 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.19.0 (29 Aralık 2026)
+
+- Yönetim > Hatırlatma: pacer doğum günleri. Admin, Kaptan ve Coach görür, Admin düzenler
+- Doğum gününden bir gün önce 10.00'da bu kişilere bildirim gider
+- Düzeltme: uygulama açıkken yeni yarış bildirimine dokununca Yarışlar sayfası açılır
+
 ## 1.18.0 (28 Aralık 2026)
 
 - Yeni sekme: Yarışlar. Türkiye'deki yarışlar Yol ve Trail olarak ayrılır, arama ve şehir süzgeci var

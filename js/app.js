@@ -14,6 +14,8 @@ const isAdmin = () => S.me?.role === "admin" && !S.asMember;
 // Strava bölümü yalnızca Coach ve Kaptan vasfına açılabilir.
 const stravaVasfi = (t) => ["coach", "kaptan"].includes((t || "").trim().toLowerCase());
 const can = (p) => isAdmin() || (!S.asMember && !!S.me?.perms?.includes(p) && (p !== "hatirlatma" || stravaVasfi(S.me.title)));
+// Doğum günlerini Admin, Kaptan ve Coach görür; ayrıca izin gerekmez.
+const isLead = () => isAdmin() || (!S.asMember && stravaVasfi(S.me?.title));
 const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Antrenman programını hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef ve km takibi, koşu ve süreleri düzeltme"], hatirlatma: ["Strava", "Koşu gönderisinin metnini hazırlama. Yalnızca Coach ve Kaptan"] };
 const PRESETS = { "Pacer": [], "Kaptan": ["hatirlatma"], "Coach": ["program", "hedefler", "hatirlatma"], "Sosyal Medya": ["duyurular"] };
 const vasif = (x) => x.role === "admin" ? "Admin" : x.title || "Üye";
@@ -562,6 +564,25 @@ const views = {
       <p class="hint">Paylaşmadan önce gönderenin RunZone5 olduğuna bak. ${cur.auto} Önce <a href="${STRAVA_URL}discussion" target="_blank" rel="noopener">kulüp gönderilerini</a> kontrol et.</p>
       <p><a href="${link}" target="_blank" rel="noopener">Etkinliği ve katılanları gör</a></p></section>`;
   },
+  async "yonetim-dogum"() {
+    const today = isoDay(), at = (y, b) => { const d = y + b.slice(4); return d.endsWith("02-29") && new Date(d + "T00:00:00Z").getUTCDate() !== 29 ? y + "-02-28" : d; };
+    const list = (await api.birthdays()).map((b) => { const y = +today.slice(0, 4), day = at(y, b.born) >= today ? at(y, b.born) : at(y + 1, b.born); return { ...b, day, age: day.slice(0, 4) - b.born.slice(0, 4), left: Math.round((new Date(day) - new Date(today)) / 864e5) }; }).sort((a, b) => a.left - b.left || a.name.localeCompare(b.name, "tr"));
+    actions.birthday = (id) => {
+      const b = list.find((x) => x.id == id);
+      openSheet(b ? "Doğum gününü düzenle" : "Doğum günü ekle", html`${field("Ad soyad", "name", b?.name, html`maxlength="80"`)}${field("Doğum tarihi", "born", b?.born, html`type="date" min="1920-01-01" max="${today}"`)}`, {
+        extra: b && html`<button type="button" class="btn ghost" ${act("delBirthday", b.id)}>Sil</button>`,
+        submit: async (v) => {
+          const name = v.name.trim(); if (name.length < 2) throw new Error("Ad soyad yaz");
+          need(v.born, "Doğum tarihini seç"); if (v.born < "1920-01-01" || v.born > today) throw new Error("Doğum tarihini kontrol et");
+          await api.saveBirthday({ id: b?.id, name, born: v.born }); await done("Doğum günü kaydedildi");
+        },
+      });
+    };
+    actions.delBirthday = (id) => ask("Doğum gününü sil", `${list.find((x) => x.id == id).name} listeden çıkar, hatırlatması gelmez.`, "Sil", async () => { await api.delBirthday(+id); await done("Doğum günü silindi"); });
+    const row = (b) => html`<strong>${b.name}</strong><span>${dayText(b.day, { day: "numeric", month: "long", weekday: "long" })} · ${b.age} yaşına ${b.left ? "girecek" : "girdi"}</span><em class="tag">${b.left > 1 ? `${b.left} gün` : b.left ? "Yarın" : "Bugün 🎂"}</em>`;
+    return html`<section class="in">${adminNav("yonetim-dogum")}<h1>Hatırlatma</h1><h2>Pacer doğum günleri</h2><p class="hint">Doğum gününden bir gün önce saat 10.00'da Admin, Kaptan ve Coach'a bildirim gider.</p>${isAdmin() && html`<button class="btn" ${act("birthday")}>Doğum günü ekle</button>`}
+      ${list.length ? html`<ul class="rows ${isAdmin() ? "" : "plain"}" id="dogum">${list.map((b) => html`<li>${isAdmin() ? html`<button ${act("birthday", b.id)}>${row(b)}</button>` : row(b)}</li>`)}</ul>` : empty("Henüz doğum günü eklenmedi.")}</section>`;
+  },
   async "yonetim-hedefler"() {
     const now = isoDay().slice(0, 8) + "01", mon = S.month || now, cur = mon === now, [all, km] = await Promise.all([api.members(), api.kmTotals(monday(), mon)]);
     const tot = Object.fromEntries(km.map((x) => [x.user_id, x])), g = (x, p) => +(x.goals.find((z) => z.period === p)?.km || 0), k = (x, p) => +(tot[x.id]?.[p] || 0);
@@ -636,9 +657,9 @@ const manage = (x) => isAdmin() || (can("uyeler") && x.role !== "admin" && !x.pe
 const STAFF = { waiting: "Ödeme bekleniyor", declared: "Ödeme bildirildi", approved: "Onaylandı", cancelled: "İptal" };
 const STATUS = { pending: "Onay bekliyor", active: "Aktif", frozen: "Dondurulmuş" };
 const groups = (m, extra) => [...new Set([...m.map((x) => x.group_name), extra].filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
-const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-hatirlatma", "Strava"], ["yonetim-tanitim", "Tanıtım"], ["yonetim-yetkiler", "Yetkiler"]];
+const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-hatirlatma", "Strava"], ["yonetim-dogum", "Hatırlatma"], ["yonetim-tanitim", "Tanıtım"], ["yonetim-yetkiler", "Yetkiler"]];
 const need_ = { yonetim: "uyeler" };
-const sections = () => ADMIN.filter(([k]) => ["yonetim-yetkiler", "yonetim-tanitim"].includes(k) ? isAdmin() : k === "yonetim-uyeler" ? can("uyeler") || can("hedefler") : can(need_[k] || k.slice(8)));
+const sections = () => ADMIN.filter(([k]) => ["yonetim-yetkiler", "yonetim-tanitim"].includes(k) ? isAdmin() : k === "yonetim-uyeler" ? can("uyeler") || can("hedefler") : k === "yonetim-dogum" ? isLead() : can(need_[k] || k.slice(8)));
 const adminNav = (cur) => html`<nav class="sub" aria-label="Yönetim bölümleri">${sections().map(([k, t]) => html`<a href="#${k}" ${k === cur ? html`aria-current="page"` : ""}>${t}</a>`)}</nav>`;
 
 function roleActions(m) {
@@ -892,7 +913,7 @@ function syncPush() { if (!api.demo && ["active", "pending"].includes(S.me?.stat
       navigator.serviceWorker.register("sw.js").then((r) => document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update().catch(() => {}); }), console.error);
       navigator.serviceWorker.addEventListener("controllerchange", () => { if (old) { S.stale = true; refresh(); } });
       setInterval(refresh, 5000);
-      navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim", "pano", "program", "etkinlikler", "yonetim-etkinlikler"].includes(e.data) || ASK.test(e.data)) { openPage(e.data); } });
+      navigator.serviceWorker.addEventListener("message", (e) => { if (["duyurular", "yonetim", "pano", "program", "etkinlikler", "yonetim-etkinlikler", "yarislar", "yonetim-dogum"].includes(e.data) || ASK.test(e.data)) { openPage(e.data); } });
     }
     api = await (await import(live ? "./api.js" : "./demo.js")).create();
     S.me = await api.me(); if (S.me?.status !== "active") await lap;
