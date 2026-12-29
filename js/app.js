@@ -267,11 +267,18 @@ const FIXED = { 2: "Salı Koşusu", 4: "Perşembe İntervali", 0: "Pazar Uzunu" 
 const dow = (d) => new Date(d + "T00:00:00Z").getUTCDay();
 const dateHead = (d) => html`<p class="when"><strong>${d.split("-").reverse().join(".")}</strong> ${dayText(d, { weekday: "long" })}${d === isoDay() && html`<em class="tag declared">Bugün</em>`}</p>`;
 const TEMPO = ["6K, 5:15 pace", "6K, 6:30 pace", "5K, 7:00 pace", "Yürü-koş"], LANES = [0, 1, 2, 3];
-const sessionItem = (s, edit, open) => {
+// "Geliyorum": üye sayıyı ve vasfı olanları görür, bütün adları Admin, Kaptan ve Coach.
+const goBox = (s, g) => { const n = g?.going || 0; return html`<div class="gel"><button class="btn ${g?.mine ? "" : "ghost"}" ${act("going", s.id)} aria-pressed="${String(!!g?.mine)}">Geliyorum${g?.mine && " ✓"}</button><p>${n ? html`${isLead() && g.names ? html`<button class="link" ${act("goers", s.id)}>${n} kişi geliyor</button>` : html`<b>${n} kişi geliyor</b>`}${g.leads.length > 0 && html`<small>${g.leads.join(", ")}</small>`}` : "İlk sen katıl"}</p></div>`; };
+const goActions = (going) => {
+  const of = (id) => going.find((x) => x.session_id == id);
+  actions.going = async (id) => { const on = !of(id)?.mine; await api.setGoing(+id, on); toast(on ? "Geliyorsun, görüşmek üzere!" : "Listeden çıktın"); await render(); };
+  actions.goers = (id) => openSheet(`Gelecekler (${of(id).going})`, html`<ul class="rows plain">${of(id).names.map((n) => html`<li><strong>${n}</strong></li>`)}</ul>`);
+};
+const sessionItem = (s, edit, open, foot) => {
   const head = html`${dateHead(s.day)}<h2>${s.title}</h2>${(s.start_time || s.place || s.group_name) && html`<p class="meta">${[s.start_time?.slice(0, 5), s.place, s.group_name && s.group_name + " grubu"].filter(Boolean).join(" · ")}</p>`}`;
   const lanes = s.plan?.type === "kulvar" && s.plan.items, detail = s.detail && html`<p class="body">${s.detail}</p>`;
   return html`<li>${lanes ? html`<details class="plan" ${open && html`open`}><summary>${head}<span class="more">Kulvar programları</span></summary>${detail}${lanes.map((x, i) => html`<details class="lane" name="lane${s.id}"><summary>${i + 1}. Kulvar</summary><p class="body">${x || "Henüz yazılmadı."}</p></details>`)}</details>`
-    : html`${head}${detail}${s.plan?.items.length ? html`<ul class="tempo">${s.plan.items.map((x) => html`<li>${x}</li>`)}</ul>` : ""}`}${edit && html`<button class="link" ${act("session", s.id)}>Düzenle</button>`}</li>`;
+    : html`${head}${detail}${s.plan?.items.length ? html`<ul class="tempo">${s.plan.items.map((x) => html`<li>${x}</li>`)}</ul>` : ""}`}${edit && html`<button class="link" ${act("session", s.id)}>Düzenle</button>`}${foot}</li>`;
 };
 const pastSessions = (list, edit) => list.length ? html`<details class="past"><summary>Geçmiş programlar</summary><ul class="prog">${[...list].reverse().map((s) => sessionItem(s, edit))}</ul></details>` : "";
 
@@ -328,18 +335,19 @@ function askCard(list, runs) {
 // Üye ekranları ---------------------------------------------------------------
 const views = {
   async pano() {
-    const [d, ev, an, inf, ses, mine] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info(), api.sessions(addDays(isoDay(), -1), isoDay()), api.myRaces()]);
+    const [d, ev, an, inf, ses, mine, going] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info(), api.sessions(addDays(isoDay(), -1), addDays(isoDay(), 7)), api.myRaces(), api.going(isoDay(), addDays(isoDay(), 7))]), now = new Date();
+    const ant = ses.find((s) => (!s.group_name || s.group_name === S.me.group_name) && s.day >= isoDay() && new Date(`${s.day}T${s.start_time || "23:59:00"}+03:00`) > now); goActions(going);
     raceActions(mine); d.races = raceCard(mine);
     boardActions(d, S.me.id); bodyActions(); setUnread(an); newAwards(awards(d.log));
     const codes = inf.codes.filter((c) => !c.valid_until || c.valid_until >= isoDay());
     actions.codes = () => openSheet("İndirim kodları", html`<ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button type="button" class="code" ${act("copyCode", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>`);
     actions.copyCode = async (c) => { await navigator.clipboard.writeText(c); sheet.querySelectorAll(".code").forEach((b) => { $("small", b).textContent = b.dataset.id === c ? "Kopyalandı ✓" : "Kopyala"; }); };
     const next = ev.find((e) => e.joined && new Date(e.starts_at) > new Date());
-    return html`${askCard(ses, d.runs)}${helpCard()}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${whenE(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<button class="next open" ${act("codes")}><strong>İndirim kodları</strong><span>${codes.length} kod, görmek için dokun</span></button>` : ""}${sponsorView(inf.sponsors)}${socialView(inf.links) || insta}</section>`;
+    return html`${askCard(ses.filter((s) => s.day <= isoDay()), d.runs)}${helpCard()}${ant && html`<section class="in antrenman"><h2>Sıradaki antrenman</h2><a class="next" href="#program"><strong>${ant.title}</strong><span>${[ant.day === isoDay() ? "Bugün" : ant.day === addDays(isoDay(), 1) ? "Yarın" : dayText(ant.day, { day: "numeric", month: "long", weekday: "long" }), ant.start_time?.slice(0, 5), ant.place].filter(Boolean).join(" · ")}</span></a>${goBox(ant, going.find((x) => x.session_id === ant.id))}</section>`}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${whenE(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<button class="next open" ${act("codes")}><strong>İndirim kodları</strong><span>${codes.length} kod, görmek için dokun</span></button>` : ""}${sponsorView(inf.sponsors)}${socialView(inf.links) || insta}</section>`;
   },
   async program() {
     if (S.prog === "yaris") return html`<section class="in"><h1>Program</h1>${progTabs()}${raceList(await api.races())}</section>`;
-    const today = isoDay(), kind = S.per || "week"; let list = await api.sessions(addDays(monthStart(today, -1), -6), addDays(today, 130));
+    const today = isoDay(), kind = S.per || "week"; let [list, going] = await Promise.all([api.sessions(addDays(monthStart(today, -1), -6), addDays(today, 130)), api.going(today, addDays(today, 130))]); goActions(going);
     if (!can("program") || S.me.role === "admin") list = list.filter((s) => !s.group_name || s.group_name === S.me.group_name);
     const start = (d) => kind === "month" ? monthStart(d) : monday(d), move = (from, n) => kind === "month" ? monthStart(from, n) : addDays(from, 7 * n);
     const from = start(S.at || list.find((s) => s.day >= today)?.day || today), [a, b] = span(kind, from), here = list.filter((s) => s.day >= a && s.day <= b), next = here.filter((s) => s.day >= today);
@@ -349,7 +357,7 @@ const views = {
     const arrow = (n, t, label) => html`<button ${act("move", n)} aria-label="${label}" ${canGo(n) ? "" : html`disabled`}>${t}</button>`;
     return html`<section class="in"><h1>Program</h1>${progTabs()}<div class="chips per">${[["week", "Haftalık"], ["month", "Aylık"]].map(([k, t]) => html`<button ${act("per", k)} aria-pressed="${String(kind === k)}">${t}</button>`)}</div>
       <div class="span">${arrow(-1, "‹", "Önceki")}<strong>${spanText(kind, from)}</strong>${arrow(1, "›", "Sonraki")}</div>
-      ${next.length ? html`<ul class="prog">${next.map((s, i) => sessionItem(s, false, !i))}</ul>` : empty(b < today ? "Bu tarihler geçti." : kind === "month" ? "Bu ay için program henüz girilmedi." : "Bu hafta için program henüz girilmedi.")}${pastSessions(here.filter((s) => s.day < today))}</section>`;
+      ${next.length ? html`<ul class="prog">${next.map((s, i) => sessionItem(s, false, !i, goBox(s, going.find((x) => x.session_id === s.id))))}</ul>` : empty(b < today ? "Bu tarihler geçti." : kind === "month" ? "Bu ay için program henüz girilmedi." : "Bu hafta için program henüz girilmedi.")}${pastSessions(here.filter((s) => s.day < today))}</section>`;
   },
   // Yarış takvimi: Yol, Trail ve üyenin kendi listesi
   async yarislar() {
@@ -564,6 +572,21 @@ const views = {
       <p class="hint">Paylaşmadan önce gönderenin RunZone5 olduğuna bak. ${cur.auto} Önce <a href="${STRAVA_URL}discussion" target="_blank" rel="noopener">kulüp gönderilerini</a> kontrol et.</p>
       <p><a href="${link}" target="_blank" rel="noopener">Etkinliği ve katılanları gör</a></p></section>`;
   },
+  async "yonetim-yoklama"() {
+    const today = isoDay(), all = await api.sessions(addDays(today, -14), addDays(today, 14)), old = all.filter((s) => s.day <= today), next = all.find((s) => s.day > today);
+    const list = [next, ...old.reverse()].filter(Boolean), cur = list.find((s) => s.id === S.yok) || old[0] || next, nav = adminNav("yonetim-yoklama");
+    if (!cur) return html`<section class="in">${nav}<h1>Yoklama</h1>${empty("Son iki haftada program yok. Önce Program'a antrenman gir.")}</section>`;
+    const [m, abs] = await Promise.all([api.roll(cur.id), api.absentees()]), ileri = cur.day > today, came = m.filter((x) => x.came).length, going = m.filter((x) => x.going).length;
+    const rows = (ileri ? m.filter((x) => x.going) : [...m].sort((a, b) => b.going - a.going || a.full_name.localeCompare(b.full_name, "tr")));
+    const wa = (x) => `https://wa.me/${x.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Merhaba ${x.name.split(" ")[0]}, bir süredir antrenmanlarda göremedik, nasılsın? Bekliyoruz.`)}`;
+    actions.yok = async (id) => { S.yok = +id; await render(); };
+    actions.came = async (id) => { await api.setCame(cur.id, id, !m.find((x) => x.user_id === id).came); await render(); };
+    return html`<section class="in">${nav}<h1>Yoklama</h1><div class="chips per">${list.map((s) => html`<button ${act("yok", s.id)} aria-pressed="${String(s === cur)}">${s.day === today ? "Bugün" : dayText(s.day, { day: "numeric", month: "short", weekday: "short" })}</button>`)}</div>
+      <h2>${cur.title}</h2><p class="meta">${[dayText(cur.day, { day: "numeric", month: "long", weekday: "long" }), cur.start_time?.slice(0, 5), cur.place].filter(Boolean).join(" · ")}</p>
+      <p id="ozet"><b>${ileri ? `${going} kişi geleceğini söyledi` : `${came} kişi geldi`}</b>${!ileri && ` · ${going} kişi "Geliyorum" demişti`}</p>${!ileri && html`<p class="hint">Gelenin adına dokun. Yanlış olursa tekrar dokun.</p>`}
+      ${rows.length ? html`<ul class="rows ${ileri ? "plain" : ""}" id="yoklama">${rows.map((x) => { const t = html`<strong>${x.full_name}</strong><span>${[x.title, !ileri && x.going && "Geliyorum dedi"].filter(Boolean).join(" · ")}</span>`; return html`<li>${ileri ? t : html`<button ${act("came", x.user_id)} aria-pressed="${String(x.came)}">${t}<em class="tag ${x.came ? "approved" : ""}">${x.came ? "Geldi ✓" : "Gelmedi"}</em></button>`}</li>`; })}</ul>` : empty("Henüz kimse geleceğini işaretlemedi.")}
+      <h2>Uzun süredir gelmeyenler</h2>${abs.taken < 3 ? html`<p class="hint">Üç antrenmanda yoklama alınınca, 3 haftadır gelmeyenler burada görünür. Son üç haftada ${abs.taken} yoklama var.</p>` : abs.list.length ? html`<ul class="rows" id="gelmeyen">${abs.list.map((x) => html`<li class="pend"><div><strong>${x.name}</strong><span>${x.last ? `Son geldiği gün ${dayText(x.last)}` : "Yoklamalarda hiç görünmedi"}</span></div>${x.phone && html`<a class="btn ghost" href="${wa(x)}" target="_blank" rel="noopener">WhatsApp</a>`}</li>`)}</ul>` : empty("Herkes son 3 haftada en az bir kez gelmiş.")}</section>`;
+  },
   async "yonetim-dogum"() {
     const today = isoDay(), at = (y, b) => { const d = y + b.slice(4); return d.endsWith("02-29") && new Date(d + "T00:00:00Z").getUTCDate() !== 29 ? y + "-02-28" : d; };
     const [todos, births] = await Promise.all([api.todos(), api.birthdays()]), open = todos.filter((t) => !t.done_at).sort((a, b) => (a.due || "9") < (b.due || "9") ? -1 : (a.due || "9") > (b.due || "9") ? 1 : a.id - b.id), past = todos.filter((t) => t.done_at).sort((a, b) => a.done_at < b.done_at ? 1 : -1).slice(0, 30);
@@ -672,9 +695,9 @@ const manage = (x) => isAdmin() || (can("uyeler") && x.role !== "admin" && !x.pe
 const STAFF = { waiting: "Ödeme bekleniyor", declared: "Ödeme bildirildi", approved: "Onaylandı", cancelled: "İptal" };
 const STATUS = { pending: "Onay bekliyor", active: "Aktif", frozen: "Dondurulmuş" };
 const groups = (m, extra) => [...new Set([...m.map((x) => x.group_name), extra].filter(Boolean))].sort((a, b) => a.localeCompare(b, "tr"));
-const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-hatirlatma", "Strava"], ["yonetim-dogum", "Hatırlatma"], ["yonetim-tanitim", "Tanıtım"], ["yonetim-yetkiler", "Yetkiler"]];
+const ADMIN = [["yonetim", "Özet"], ["yonetim-uyeler", "Üyeler"], ["yonetim-program", "Program"], ["yonetim-yoklama", "Yoklama"], ["yonetim-duyurular", "Duyurular"], ["yonetim-etkinlikler", "Etkinlikler"], ["yonetim-hedefler", "Hedefler"], ["yonetim-hatirlatma", "Strava"], ["yonetim-dogum", "Hatırlatma"], ["yonetim-tanitim", "Tanıtım"], ["yonetim-yetkiler", "Yetkiler"]];
 const need_ = { yonetim: "uyeler" };
-const sections = () => ADMIN.filter(([k]) => ["yonetim-yetkiler", "yonetim-tanitim"].includes(k) ? isAdmin() : k === "yonetim-uyeler" ? can("uyeler") || can("hedefler") : k === "yonetim-dogum" ? isLead() : can(need_[k] || k.slice(8)));
+const sections = () => ADMIN.filter(([k]) => ["yonetim-yetkiler", "yonetim-tanitim"].includes(k) ? isAdmin() : k === "yonetim-uyeler" ? can("uyeler") || can("hedefler") : ["yonetim-dogum", "yonetim-yoklama"].includes(k) ? isLead() : can(need_[k] || k.slice(8)));
 const adminNav = (cur) => html`<nav class="sub" aria-label="Yönetim bölümleri">${sections().map(([k, t]) => html`<a href="#${k}" ${k === cur ? html`aria-current="page"` : ""}>${t}</a>`)}</nav>`;
 
 function roleActions(m) {

@@ -3,6 +3,11 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.21.0 (29 Aralık 2026)
+
+- Antrenmana "Geliyorum": Pano'daki "Sıradaki antrenman" kartında ve Program'da. Üye kaç kişinin ve hangi pacer'ın geleceğini görür
+- Yönetim > Yoklama (Admin, Kaptan, Coach): gelenler tek dokunuşla işaretlenir, 3 haftadır gelmeyenler listelenir
+
 ## 1.20.0 (29 Aralık 2026)
 
 - Yönetim > Hatırlatma: yapılacak işler. Admin, Kaptan ve Coach iş ekler, kimin yapacağını ve son günü yazar, tamamlar

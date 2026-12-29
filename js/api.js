@@ -110,6 +110,9 @@ export async function create() {
     saveCode: save("race_codes"), delCode: del("race_codes"),
     saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
 
+    going: async (from, to) => ok(await sb.rpc("list_going", { p_from: from, p_to: to })), setGoing: async (id, on) => ok(await sb.rpc("set_going", { p_session: id, p_on: on })),
+    roll: async (id) => ok(await sb.rpc("roll", { p_session: id })), setCame: async (id, user, on) => ok(await sb.rpc("set_came", { p_session: id, p_user: user, p_on: on })),
+    absentees: async () => ok(await sb.rpc("absentees")),
     todos: async () => { const [a, b] = await Promise.all([sb.from("todos").select("*").is("done_at", null).order("id"), sb.from("todos").select("*").not("done_at", "is", null).order("done_at", { ascending: false }).limit(30)]); return [...ok(a), ...ok(b)]; },
     saveTodo: save("todos"), delTodo: del("todos"),
     birthdays: async () => ok(await sb.from("birthdays").select("id,name,born")), saveBirthday: save("birthdays"), delBirthday: del("birthdays"),

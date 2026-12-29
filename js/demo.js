@@ -36,6 +36,7 @@ export async function create() {
     site: { slogan: "Birlikte koşuyoruz", intro: "Örnek tanıtım.", benefits: "Haftalık program\nHedef km", facts: "Şehir: Örnek", training: [{ day: "Salı", time: "19:30", place: "Stadyum girişi" }], training_note: "", layout: [], links: [["instagram", "https://www.instagram.com/runnzone5", true], ["strava", "https://example.com/strava", true], ["garmin", "https://example.com/garmin", true], ["tiktok", "https://example.com/tiktok", true], ["whatsapp", "https://example.com/sohbet", false]].map(([kind, url, guest]) => ({ kind, url, guest })) }, codes: [{ id: 1, race: "Örnek Maraton", discount: "%20 indirim", code: "ORNEK20", url: null, valid_until: addDays(today, 30) }],
     sponsors: [{ id: 1, name: "Örnek Spor", detail: "Üyelere mağazada %10 indirim", url: "https://example.com", logo: null, sort: 1 }, { id: 2, name: "Örnek Kahve", detail: "", url: null, logo: null, sort: 2 }],
   };
+  db.att = {}; db.sessions.forEach((s) => { db.att[s.id + "u1"] = { going: true, came: false }; db.att[s.id + "u2"] = { going: true, came: false }; });
   people.slice(0, 4).forEach((p, i) => {
     for (let w = 0; w < 6; w++) for (const [d, km] of [[1, 8.2], [3, 7.5], [6, 15]]) {
       const day = addDays(mon, d - 7 * w); if (day <= today) db.runs.push({ id: id(), user_id: p.id, day, km: Math.round((km - i - w * 0.7) * 10) / 10, note: "" });
@@ -83,6 +84,11 @@ export async function create() {
     delBest: async (u, d) => { db.bests = db.bests.filter((x) => !(x.user_id === u && x.distance === d)); },
     setGoal: async (us, period, km) => { db.goals = db.goals.filter((g) => !(us.includes(g.user_id) && g.period === period)); if (km) us.forEach((user_id) => db.goals.push({ user_id, period, km })); },
     info: async () => copy({ about: db.about, ...db.site, codes: db.codes, sponsors: db.sponsors.sort((a, b) => a.sort - b.sort) }), saveAbout: async (t) => { db.about = t; }, saveInfo: async (v) => { Object.assign(db.site, v); }, saveLinks: async (l) => { db.site.links = l.filter((x) => x.url); }, saveCode: save("codes"), delCode: del("codes"), saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
+    going: async (a, b) => db.sessions.filter((s) => s.day >= a && s.day <= b).map((s) => { const p = people.filter((x) => db.att[s.id + x.id]?.going); return { session_id: s.id, going: p.length, mine: p.some((x) => x.id === me.id), leads: p.filter((x) => x.title).map((x) => `${x.full_name} (${x.title})`), names: p.map((x) => x.full_name) }; }).filter((x) => x.going),
+    setGoing: async (i, going) => { db.att[i + me.id] = { ...db.att[i + me.id], going }; },
+    roll: async (i) => people.filter((p) => p.status === "active").map((p) => ({ user_id: p.id, full_name: p.full_name, title: p.title, going: false, came: false, ...db.att[i + p.id] })),
+    setCame: async (i, u, came) => { db.att[i + u] = { ...db.att[i + u], came }; },
+    absentees: async () => ({ taken: 4, list: [{ name: "Ceren Örnek", last: addDays(today, -30), phone: "+905000000003" }, { name: "Bora Örnek", last: null, phone: null }] }),
     todos: async () => copy(db.todos), saveTodo: save("todos"), delTodo: del("todos"),
     birthdays: async () => copy(db.birthdays), saveBirthday: save("birthdays"), delBirthday: del("birthdays"),
     pushMembers: async () => people.slice(0, 2).map((p) => p.id),
