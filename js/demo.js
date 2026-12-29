@@ -25,6 +25,7 @@ export async function create() {
       { id: id(), title: "Örnek Rafting", detail: "Parkur: Detaylar paylaşılacak\nServis: Planlanacak", place: "", starts_at: fromInput(addDays(today, 100) + "T00:00"), capacity: null, price: null, signup: "soon", wa_url: "https://chat.whatsapp.com/rafting", who: [] },
       { id: id(), title: "Göl yürüyüşü", detail: "Buluşma: 06:45\nHareket: 07:00\nAyrıntılar: example.com/yuruyus.", place: "Göl", starts_at: fromInput(addDays(today, 25) + "T07:00"), capacity: null, price: 1000, signup: "link", signup_url: "https://example.com/yuruyus", who: [] },
       { id: id(), title: "10K deneme koşusu", detail: "Süre tutulacak, sonuçlar panona işlenebilir.", place: "Sahil parkuru", starts_at: fromInput(addDays(today, 18) + "T08:30"), capacity: 3, who: ["u1", "u2", "u3"] }],
+    todos: [{ id: id(), title: "Örnek: servis firmasını ara", who: "Ada", due: addDays(today, 1), done_at: null }, { id: id(), title: "Örnek: tişört bedenlerini topla", who: "", due: null, done_at: null }],
     birthdays: [["Örnek Pacer Bir", addDays(today, 1), 1990], ["Örnek Pacer İki", addDays(today, 40), 1985], ["Örnek Pacer Üç", addDays(today, -5), 1998]].map(([name, d, y]) => ({ id: id(), name, born: y + d.slice(4) })),
     picks: {}, calendar: [
       { id: 1, name: "Örnek Kış Koşusu", day: addDays(today, 12), city: "İstanbul", place: "İstanbul, Sahil", kind: "yol", dist: "10K", url: "https://example.com/kis", club_id: 1 },
@@ -82,6 +83,7 @@ export async function create() {
     delBest: async (u, d) => { db.bests = db.bests.filter((x) => !(x.user_id === u && x.distance === d)); },
     setGoal: async (us, period, km) => { db.goals = db.goals.filter((g) => !(us.includes(g.user_id) && g.period === period)); if (km) us.forEach((user_id) => db.goals.push({ user_id, period, km })); },
     info: async () => copy({ about: db.about, ...db.site, codes: db.codes, sponsors: db.sponsors.sort((a, b) => a.sort - b.sort) }), saveAbout: async (t) => { db.about = t; }, saveInfo: async (v) => { Object.assign(db.site, v); }, saveLinks: async (l) => { db.site.links = l.filter((x) => x.url); }, saveCode: save("codes"), delCode: del("codes"), saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
+    todos: async () => copy(db.todos), saveTodo: save("todos"), delTodo: del("todos"),
     birthdays: async () => copy(db.birthdays), saveBirthday: save("birthdays"), delBirthday: del("birthdays"),
     pushMembers: async () => people.slice(0, 2).map((p) => p.id),
     members: async () => copy(people.map((p) => ({ ...p, goals: db.goals.filter((g) => g.user_id === p.id) })).sort((a, b) => a.full_name.localeCompare(b.full_name, "tr"))),

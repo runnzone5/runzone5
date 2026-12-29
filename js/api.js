@@ -110,6 +110,8 @@ export async function create() {
     saveCode: save("race_codes"), delCode: del("race_codes"),
     saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
 
+    todos: async () => { const [a, b] = await Promise.all([sb.from("todos").select("*").is("done_at", null).order("id"), sb.from("todos").select("*").not("done_at", "is", null).order("done_at", { ascending: false }).limit(30)]); return [...ok(a), ...ok(b)]; },
+    saveTodo: save("todos"), delTodo: del("todos"),
     birthdays: async () => ok(await sb.from("birthdays").select("id,name,born")), saveBirthday: save("birthdays"), delBirthday: del("birthdays"),
     pushMembers: async () => ok(await sb.rpc("push_members")),
     members: async () => ok(await sb.from("profiles").select("*,goals(period,km)").order("full_name")),

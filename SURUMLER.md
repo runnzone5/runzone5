@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.20.0 (29 Aralık 2026)
+
+- Yönetim > Hatırlatma: yapılacak işler. Admin, Kaptan ve Coach iş ekler, kimin yapacağını ve son günü yazar, tamamlar
+
 ## 1.19.0 (29 Aralık 2026)
 
 - Yönetim > Hatırlatma: pacer doğum günleri. Admin, Kaptan ve Coach görür, Admin düzenler

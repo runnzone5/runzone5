@@ -14,7 +14,7 @@ const isAdmin = () => S.me?.role === "admin" && !S.asMember;
 // Strava bölümü yalnızca Coach ve Kaptan vasfına açılabilir.
 const stravaVasfi = (t) => ["coach", "kaptan"].includes((t || "").trim().toLowerCase());
 const can = (p) => isAdmin() || (!S.asMember && !!S.me?.perms?.includes(p) && (p !== "hatirlatma" || stravaVasfi(S.me.title)));
-// Doğum günlerini Admin, Kaptan ve Coach görür; ayrıca izin gerekmez.
+// Hatırlatma bölümünü (işler, doğum günleri) Admin, Kaptan ve Coach görür; ayrıca izin gerekmez.
 const isLead = () => isAdmin() || (!S.asMember && stravaVasfi(S.me?.title));
 const PERMS = { uyeler: ["Üyeler", "Kayıt onaylama, düzenleme, dondurma, silme, şifre sıfırlama"], program: ["Program", "Antrenman programını hazırlama"], duyurular: ["Duyurular", "Duyuru yayınlama ve bildirim gönderme"], etkinlikler: ["Etkinlikler", "Etkinlik açma, katılımcı listesini görme"], hedefler: ["Hedefler", "Hedef ve km takibi, koşu ve süreleri düzeltme"], hatirlatma: ["Strava", "Koşu gönderisinin metnini hazırlama. Yalnızca Coach ve Kaptan"] };
 const PRESETS = { "Pacer": [], "Kaptan": ["hatirlatma"], "Coach": ["program", "hedefler", "hatirlatma"], "Sosyal Medya": ["duyurular"] };
@@ -566,7 +566,19 @@ const views = {
   },
   async "yonetim-dogum"() {
     const today = isoDay(), at = (y, b) => { const d = y + b.slice(4); return d.endsWith("02-29") && new Date(d + "T00:00:00Z").getUTCDate() !== 29 ? y + "-02-28" : d; };
-    const list = (await api.birthdays()).map((b) => { const y = +today.slice(0, 4), day = at(y, b.born) >= today ? at(y, b.born) : at(y + 1, b.born); return { ...b, day, age: day.slice(0, 4) - b.born.slice(0, 4), left: Math.round((new Date(day) - new Date(today)) / 864e5) }; }).sort((a, b) => a.left - b.left || a.name.localeCompare(b.name, "tr"));
+    const [todos, births] = await Promise.all([api.todos(), api.birthdays()]), open = todos.filter((t) => !t.done_at).sort((a, b) => (a.due || "9") < (b.due || "9") ? -1 : (a.due || "9") > (b.due || "9") ? 1 : a.id - b.id), past = todos.filter((t) => t.done_at).sort((a, b) => a.done_at < b.done_at ? 1 : -1).slice(0, 30);
+    actions.todo = (id) => {
+      const t = todos.find((x) => x.id == id);
+      openSheet(t ? "İşi düzenle" : "İş ekle", html`${field("Yapılacak iş", "title", t?.title, html`maxlength="200" autocomplete="off"`)}${field("Kim yapacak (isteğe bağlı)", "who", t?.who, html`maxlength="60" autocomplete="off"`)}${field("Son gün (isteğe bağlı)", "due", t?.due, T("date"))}`, {
+        extra: t && html`<button type="button" class="btn ghost" ${act("delTodo", t.id)}>Sil</button>`,
+        submit: async (v) => { const title = v.title.trim(); if (title.length < 2) throw new Error("Yapılacak işi yaz"); await api.saveTodo({ id: t?.id, title, who: v.who.trim(), due: v.due || null }); await done("İş kaydedildi"); },
+      });
+    };
+    actions.todoDone = async (id) => { await api.saveTodo({ id: +id, done_at: new Date().toISOString() }); toast("Tamamlandı"); await render(); };
+    actions.todoBack = async (id) => { await api.saveTodo({ id: +id, done_at: null }); toast("Yapılacaklara geri alındı"); await render(); };
+    actions.delTodo = (id) => ask("İşi sil", `"${todos.find((x) => x.id == id).title}" listeden silinir. Geri alınamaz.`, "Sil", async () => { await api.delTodo(+id); await done("İş silindi"); });
+    const son = (d) => d < today ? `Gecikti, ${dayText(d)}` : d === today ? "Bugün" : d === addDays(today, 1) ? "Yarın" : dayText(d, { day: "numeric", month: "long", weekday: "long" });
+    const list = births.map((b) => { const y = +today.slice(0, 4), day = at(y, b.born) >= today ? at(y, b.born) : at(y + 1, b.born); return { ...b, day, age: day.slice(0, 4) - b.born.slice(0, 4), left: Math.round((new Date(day) - new Date(today)) / 864e5) }; }).sort((a, b) => a.left - b.left || a.name.localeCompare(b.name, "tr"));
     actions.birthday = (id) => {
       const b = list.find((x) => x.id == id);
       openSheet(b ? "Doğum gününü düzenle" : "Doğum günü ekle", html`${field("Ad soyad", "name", b?.name, html`maxlength="80"`)}${field("Doğum tarihi", "born", b?.born, html`type="date" min="1920-01-01" max="${today}"`)}`, {
@@ -580,7 +592,10 @@ const views = {
     };
     actions.delBirthday = (id) => ask("Doğum gününü sil", `${list.find((x) => x.id == id).name} listeden çıkar, hatırlatması gelmez.`, "Sil", async () => { await api.delBirthday(+id); await done("Doğum günü silindi"); });
     const row = (b) => html`<strong>${b.name}</strong><span>${dayText(b.day, { day: "numeric", month: "long", weekday: "long" })} · ${b.age} yaşına ${b.left ? "girecek" : "girdi"}</span><em class="tag">${b.left > 1 ? `${b.left} gün` : b.left ? "Yarın" : "Bugün 🎂"}</em>`;
-    return html`<section class="in">${adminNav("yonetim-dogum")}<h1>Hatırlatma</h1><h2>Pacer doğum günleri</h2><p class="hint">Doğum gününden bir gün önce saat 10.00'da Admin, Kaptan ve Coach'a bildirim gider.</p>${isAdmin() && html`<button class="btn" ${act("birthday")}>Doğum günü ekle</button>`}
+    return html`<section class="in">${adminNav("yonetim-dogum")}<h1>Hatırlatma</h1><h2>Yapılacak işler</h2><button class="btn" ${act("todo")}>İş ekle</button>
+      ${open.length ? html`<ul class="rows" id="isler">${open.map((t) => html`<li class="pend"><div><strong>${t.title}</strong>${(t.who || t.due) && html`<span>${t.who}${t.who && t.due && " · "}${t.due && (t.due <= today ? html`<b>${son(t.due)}</b>` : son(t.due))}</span>`}<button class="link" ${act("todo", t.id)}>Düzenle</button></div><button class="btn" ${act("todoDone", t.id)}>Yapıldı</button></li>`)}</ul>` : empty("Yapılacak iş yok.")}
+      ${past.length > 0 && html`<details id="biten" class="past"><summary>Tamamlananlar (${past.length})</summary><ul class="rows">${past.map((t) => html`<li class="pend"><div><strong>${t.title}</strong><span>${t.who && t.who + " · "}${dayText(isoDay(new Date(t.done_at)))} tamamlandı</span></div><button class="btn ghost" ${act("todoBack", t.id)}>Geri al</button></li>`)}</ul></details>`}
+      <h2>Pacer doğum günleri</h2><p class="hint">Doğum gününden bir gün önce saat 10.00'da Admin, Kaptan ve Coach'a bildirim gider.</p>${isAdmin() && html`<button class="btn" ${act("birthday")}>Doğum günü ekle</button>`}
       ${list.length ? html`<ul class="rows ${isAdmin() ? "" : "plain"}" id="dogum">${list.map((b) => html`<li>${isAdmin() ? html`<button ${act("birthday", b.id)}>${row(b)}</button>` : row(b)}</li>`)}</ul>` : empty("Henüz doğum günü eklenmedi.")}</section>`;
   },
   async "yonetim-hedefler"() {
