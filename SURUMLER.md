@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.28.0 (30 Aralık 2026)
+
+- Giriş, profil, misafir ve "Nasıl kullanılır?" sayfalarının altında telif yazısı
+
 ## 1.27.2 (30 Aralık 2026)
 
 - Giriş ekranında "Nasıl kullanılır?" düğme oldu, "Misafir olarak katıl"ın altında

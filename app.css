@@ -334,3 +334,6 @@ dialog .next { width: 100%; border: 0; font: inherit; text-align: start; }
 .rehber > .btn { margin-top: 20px; color: #fff; }
 .hint a { color: var(--redt); }
 .guest .btn + .btn { margin-top: 10px; }
+.hak { margin-top: 8px; white-space: pre-line; }
+.auth .hak { margin-top: -10px; }
+.rehber > .hak { margin-top: 32px; }

@@ -1,5 +1,5 @@
 // Herkese açık etkinlik kaydı. ?e=KOD: form, #ANAHTAR: kişinin kendi kayıt sayfası.
-import { html, whenE, isoDay, monday, money, parsePhone, payBox, STEPS, peopleFields, bindPeople, readGuests, party, insta, socialView, sponsorView, lines, until, linked, layoutOf } from "./util.js";
+import { html, whenE, isoDay, monday, money, parsePhone, payBox, STEPS, peopleFields, bindPeople, readGuests, party, insta, socialView, sponsorView, lines, until, linked, layoutOf, HAK } from "./util.js";
 const C = window.APP_CONFIG, root = document.getElementById("kayit"), bar = document.querySelector(".top"), code = new URLSearchParams(location.search).get("e");
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { /* gizli mod */ } } };
 const key = "rz5-kayit-" + code;
@@ -32,7 +32,7 @@ async function showList() {
   bar.hidden = true; root.className = "vitrin";
   root.innerHTML = html`<section class="hero"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><h1>${v.slogan}</h1>${v.intro && html`<p class="body">${v.intro}</p>`}${join}</div></section><div class="in">
     ${blocks}
-    <div class="join"><h2>Aramıza katıl</h2><p>Kaydını yap, yönetici onaylayınca hepsi açılır.</p>${join}<a class="btn ghost" href="nasil.html?misafir">Uygulama nasıl kullanılır?</a><a class="link" href="./">Zaten üyeyim, giriş yap</a></div><p class="ver"><a href="gizlilik.html">Gizlilik</a></p></div>`;
+    <div class="join"><h2>Aramıza katıl</h2><p>Kaydını yap, yönetici onaylayınca hepsi açılır.</p>${join}<a class="btn ghost" href="nasil.html?misafir">Uygulama nasıl kullanılır?</a><a class="link" href="./">Zaten üyeyim, giriş yap</a></div><p class="ver"><a href="gizlilik.html">Gizlilik</a></p><p class="ver hak">${HAK}</p></div>`;
 }
 async function showForm(other) {
   if (!code) return showList();
