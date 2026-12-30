@@ -68,7 +68,12 @@ function zones(km, goal) {
 const boardFrom = () => { const a = addDays(monday(), -21), b = isoDay().slice(0, 8) + "01"; return a < b ? a : b; };
 const sum = (runs, from, to = "9999") => runs.reduce((t, r) => r.day >= from && r.day <= to ? t + r.km : t, 0);
 
-const runRow = (r) => html`<li><button type="button" ${act("run", r.id)}><strong>${num(r.km)} km</strong><span>${dayText(r.day, { day: "numeric", month: "long", weekday: "long" })}${r.note && ` · ${r.note}`}</span></button></li>`;
+// Süre ve pace. sureOku: "45:28" veya "1:06:21"; boşsa null, hatalıysa uyarır.
+const pace = (sn, km) => `${fmtTime(Math.round(sn / km))} /km`;
+const sureOku = (v) => { if (!v.trim()) return null; const s = need(parseTime(v), "Süreyi 45:28 veya 1:06:21 gibi yaz"); if (s < 60) throw new Error("Süreyi kontrol et"); return s; };
+const sureAlani = (sn) => field("Süre (isteğe bağlı)", "sure", sn ? fmtTime(sn) : "", html`inputmode="text" autocomplete="off" placeholder="45:28"`);
+const paceGoster = () => { const k = parseKm($("[name=km]", sheet).value), s = parseTime($("[name=sure]", sheet).value); $("#pace", sheet).textContent = k && s >= 60 ? `Pace ${pace(s, k)}` : ""; };
+const runRow = (r) => html`<li><button type="button" ${act("run", r.id)}><strong>${num(r.km)} km</strong><span>${dayText(r.day, { day: "numeric", month: "long", weekday: "long" })}${r.note && ` · ${r.note}`}</span>${r.seconds && html`<span>${fmtTime(r.seconds)} · ${pace(r.seconds, r.km)}</span>`}</button></li>`;
 function boardView(d, own) {
   actions.runs = () => openSheet("Önceki koşular", html`<p class="hint">Düzeltmek için koşuya dokun.</p><ul class="rows">${d.runs.slice(1).map(runRow)}</ul>`);
   const mon = monday(), wk = sum(d.runs, mon, addDays(mon, 6)), mo = sum(d.runs, isoDay().slice(0, 8) + "01");
@@ -231,10 +236,11 @@ function boardActions(d, uid) {
   };
   actions.run = (id) => {
     const r = d.runs.find((x) => x.id == id);
-    openSheet(r ? "Koşuyu düzenle" : "Koşu ekle", html`${field("Mesafe (km)", "km", r ? num(r.km) : "", html`inputmode="decimal" placeholder="8,5" autofocus`)}${field("Gün", "day", r?.day || isoDay(), html`type="date" max="${isoDay()}"`)}${field("Not (isteğe bağlı)", "note", r?.note, html`maxlength="200"`)}`, {
+    openSheet(r ? "Koşuyu düzenle" : "Koşu ekle", html`${field("Mesafe (km)", "km", r ? String(r.km).replace(".", ",") : "", html`inputmode="decimal" placeholder="8,5" autofocus`)}${sureAlani(r?.seconds)}<p class="hint" id="pace"></p>${field("Gün", "day", r?.day || isoDay(), html`type="date" max="${isoDay()}"`)}${field("Not (isteğe bağlı)", "note", r?.note, html`maxlength="200"`)}`, {
       extra: r && html`<button type="button" class="btn ghost" ${act("delRun", r.id)}>Sil</button>`,
-      submit: async (v) => { await api.saveRun({ id: r?.id, user_id: uid, km: need(parseKm(v.km), "Mesafeyi sayı olarak yaz, örneğin 8,5"), day: need(v.day, "Günü seç"), note: v.note.trim() }); await done("Koşu kaydedildi"); },
+      submit: async (v) => { await api.saveRun({ id: r?.id, user_id: uid, km: need(parseKm(v.km), "Mesafeyi sayı olarak yaz, örneğin 8,5"), day: need(v.day, "Günü seç"), seconds: sureOku(v.sure), note: v.note.trim() }); await done("Koşu kaydedildi"); },
     });
+    $("form", sheet).addEventListener("input", paceGoster); paceGoster();
   };
   // "Koşuya katıldın mı?" bildirimine dokununca açılır.
   if (uid === S.me.id) {
@@ -244,7 +250,7 @@ function boardActions(d, uid) {
       smartRun(day, true);
     };
     actions.noRun = async (day) => { store.set("rz5-katilmadim-" + uid, [day, ...noRuns()].slice(0, 5).join(",")); sheet.close(); await render(); };
-    actions.quickKm = (k) => { $("[name=km]", sheet).value = k; };
+    actions.quickKm = (k) => { $("[name=km]", sheet).value = k; paceGoster(); };
     // Koşu kartı: o günün programındaki gruplar (Salı ve Pazar tempo, Perşembe kulvar) ve "Özel". Grubun km'si ve adı kendiliğinden yazılır.
     const smartRun = (day, asked) => {
       let list = [], oku = null; // oku: ekran görüntüsünden gelen km
@@ -261,31 +267,44 @@ function boardActions(d, uid) {
       const pick = (v) => {
         const own = v === "ozel", g = list[v], km = $("[name=km]", sheet);
         $("#ozel", sheet).hidden = !own; $("#kmyeri", sheet).hidden = v === "";
-        km.value = oku ? tam(oku) : g?.km ? num(g.km) : ""; $("#kmnot", sheet).textContent = oku ? "Görüntüden okundu, doğruysa kaydet." : own ? "" : g?.km ? "Farklı koştuysan değiştir." : g?.lane ? "Isınma ve soğuma dahil toplam km'yi yaz." : "Kaç km koştuğunu yaz.";
+        km.value = oku ? tam(oku) : g?.km ? num(g.km) : ""; paceGoster(); $("#kmnot", sheet).textContent = oku ? "Görüntüden okundu, doğruysa kaydet." : own ? "" : g?.km ? "Farklı koştuysan değiştir." : g?.lane ? "Isınma ve soğuma dahil toplam km'yi yaz." : "Kaç km koştuğunu yaz.";
       };
-      openSheet(asked ? "Koşuya katıldın mı?" : "Koşu ekle", html`${asked ? html`<p>${dayText(day, { day: "numeric", month: "long", weekday: "long" })}</p>` : field("Gün", "day", day, html`type="date" max="${isoDay()}"`)}<label class="btn ghost oku"><span>Strava görüntüsünden doldur</span><input type="file" name="gorsel" accept="image/*"></label><p class="hint" id="okunan" role="status">Koşunun Strava, Garmin veya saat uygulamasındaki ekran görüntüsünü seç, km kendiliğinden yazılsın. Görüntü telefonundan çıkmaz.</p><fieldset id="gruplar"></fieldset>
-        <div id="kmyeri"><label>Mesafe (km)<input name="km" inputmode="decimal" placeholder="8,5" autocomplete="off"><small id="kmnot"></small></label></div>
+      openSheet(asked ? "Koşuya katıldın mı?" : "Koşu ekle", html`${asked ? html`<p>${dayText(day, { day: "numeric", month: "long", weekday: "long" })}</p>` : field("Gün", "day", day, html`type="date" max="${isoDay()}"`)}<div class="btns oku">${navigator.clipboard?.read && html`<button type="button" class="btn ghost" id="yapistir">Panodan yapıştır</button>`}<label class="btn ghost"><span>Görüntü seç</span><input type="file" name="gorsel" accept="image/*"></label></div><p class="hint" id="okunan" role="status">Strava'da koşunu paylaş, "Panoya Kopyala"ya bas, sonra buradan yapıştır. Ekran görüntüsü de olur. Km, süre ve pace kendiliğinden yazılır, görüntü telefonundan çıkmaz.</p><fieldset id="gruplar"></fieldset>
+        <div id="kmyeri"><label>Mesafe (km)<input name="km" inputmode="decimal" placeholder="8,5" autocomplete="off"><small id="kmnot"></small></label>${sureAlani()}<p class="hint" id="pace" role="status"></p></div>
         <div id="ozel"><div class="chips">${[5, 6, 8, 10, 12, 15, 18, 21].map((k) => html`<button type="button" ${act("quickKm", k)}>${k} km</button>`)}</div>${field("Not (isteğe bağlı)", "note", "", html`maxlength="200" placeholder="Sahilde kolay koşu"`)}</div>`, {
         extra: asked && html`<button type="button" class="btn ghost" ${act("noRun", day)}>Katılmadım</button>`,
         submit: async (v) => {
           if (list.length && !v.grup) throw new Error("Önce grubunu veya Özel'i seç");
           const g = list[v.grup]; need(day, "Günü seç"); if (day > isoDay()) throw new Error("İleri bir gün seçilemez");
-          await api.saveRun({ user_id: uid, km: need(parseKm(v.km), "Mesafeyi sayı olarak yaz, örneğin 8,5"), day, note: g ? say(g) : v.note.trim() });
+          await api.saveRun({ user_id: uid, km: need(parseKm(v.km), "Mesafeyi sayı olarak yaz, örneğin 8,5"), day, seconds: sureOku(v.sure), note: g ? say(g) : v.note.trim() });
           await done(asked ? "Koşun kaydedildi, eline sağlık!" : "Koşu kaydedildi");
         },
       });
+      $("form", sheet).addEventListener("input", paceGoster);
       $("#gruplar", sheet).onchange = (e) => { $(".err", sheet).textContent = ""; pick(e.target.value); };
-      $("[name=gorsel]", sheet).onchange = async (e) => {
-        const file = e.target.files[0], box = $("#okunan", sheet), lab = $(".oku", sheet); e.target.value = ""; if (!file) return;
+      const yukle = async (file) => {
+        const box = $("#okunan", sheet), lab = $(".oku", sheet);
         lab.classList.add("mesgul"); box.textContent = "Okunuyor… İlk seferde birkaç saniye sürebilir.";
         try {
           const r = await (await import("./oku.js")).gorselOku(file); if (!box.isConnected) return;
           if (!r.km) { box.textContent = "Km okunamadı. Km'nin göründüğü bir ekran görüntüsü seç veya elle yaz."; return; }
-          const secili = $("[name=grup]:checked", sheet)?.value; oku = r.km;
+          const secili = $("[name=grup]:checked", sheet)?.value; oku = r.km; $("[name=sure]", sheet).value = r.sn ? fmtTime(r.sn) : "";
           if (!asked && r.day && r.day !== day) { day = r.day; $("[name=day]", sheet).value = day; paint(); } else pick(list.length ? secili ?? "" : "ozel");
-          box.textContent = `${tam(r.km)} km okundu${r.day ? `, ${dayText(r.day)}` : ""}.${asked && r.day && r.day !== day ? ` Dikkat: Bu koşu ${dayText(day)} için değil gibi görünüyor.` : list.length && !$("[name=grup]:checked", sheet) ? " Şimdi grubunu seç." : ""}`;
+          box.textContent = `${[`${tam(r.km)} km`, r.sn && fmtTime(r.sn), r.sn && pace(r.sn, r.km)].filter(Boolean).join(", ")} okundu${r.day ? `, ${dayText(r.day)}` : ""}.${asked && r.day && r.day !== day ? ` Dikkat: Bu koşu ${dayText(day)} için değil gibi görünüyor.` : list.length && !$("[name=grup]:checked", sheet) ? " Şimdi grubunu seç." : ""}`;
         } catch (err) { if (box.isConnected) box.textContent = err.message; } finally { lab.classList.remove("mesgul"); }
       };
+      $("[name=gorsel]", sheet).onchange = (e) => { const f = e.target.files[0]; if (f) yukle(f); e.target.value = ""; };
+      const yap = $("#yapistir", sheet);
+      if (yap) yap.onclick = async () => {
+        const box = $("#okunan", sheet);
+        try {
+          const items = await navigator.clipboard.read(), it = items.find((x) => x.types.some((t) => t.startsWith("image/")));
+          if (!it) { box.textContent = "Panoda görüntü yok. Strava'da \"Panoya Kopyala\"ya bas, sonra tekrar dene."; return; }
+          await yukle(await it.getType(it.types.find((t) => t.startsWith("image/"))));
+        } catch { if (box.isConnected) box.textContent = "Panoya erişilemedi. Çıkan \"Yapıştır\" yazısına dokun veya Görüntü seç'i kullan."; }
+      };
+      // Bilgisayarda Ctrl+V
+      $("form", sheet).addEventListener("paste", (e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); yukle(f); } });
       if (!asked) $("[name=day]", sheet).onchange = (e) => { day = e.target.value; paint(); };
       paint();
     };

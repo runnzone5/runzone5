@@ -3,6 +3,11 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.26.0 (30 Aralık 2026)
+
+- Koşuda süre ve pace: görüntüden okunur veya elle yazılır, koşu listesinde görünür
+- Koşu kartında "Panodan yapıştır": Strava'daki "Panoya Kopyala" ile gelen görüntüden km okunur; bilgisayarda Ctrl+V de çalışır
+
 ## 1.25.0 (30 Aralık 2026)
 
 - Koşu kartında "Strava görüntüsünden doldur": seçilen ekran görüntüsünden km ve tarih okunur, üye kontrol edip kaydeder. Görüntü telefondan çıkmaz (vendor/ocr, Tesseract, Apache-2.0)

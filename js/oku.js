@@ -1,4 +1,4 @@
-// Koşu ekran görüntüsünden (Strava, Garmin ve benzeri) km ve tarih okur. Görüntü telefondan çıkmaz.
+// Koşu ekran görüntüsünden (Strava, Garmin ve benzeri) km, süre, pace ve tarih okur. Görüntü telefondan çıkmaz.
 import { isoDay, addDays } from "./util.js";
 const AY = [["oca", "jan"], ["sub", "feb"], ["mar"], ["nis", "apr"], ["may"], ["haz", "jun"], ["tem", "jul"], ["agu", "aug"], ["eyl", "sep"], ["eki", "oct"], ["kas", "nov"], ["ara", "dec"]];
 const sade = (t) => t.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
@@ -25,16 +25,39 @@ export function coz(satirlar, today = isoDay()) {
     else if ((m = t.match(/\b(\d{1,2})\s+([A-Za-zÇĞİÖŞÜçğıöşü]{3,9})\.?,?(?:\s+(20\d\d))?/)) && ayNo(m[2]) >= 0) yil(ayNo(m[2]) + 1, +m[1], m[3]);
     else if ((m = t.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})\b(?:,?\s+(20\d\d))?/)) && ayNo(m[1]) >= 0) yil(ayNo(m[1]) + 1, +m[2], m[3]);
   });
-  return { km: best && Math.round(best.km * 100) / 100, day };
+  const km = best && Math.round(best.km * 100) / 100;
+  return { km, day, ...(km ? sure(satirlar, km) : { sn: null }) };
+}
+// Süre: pace biliniyorsa onunla sağlaması yapılır. Saniyesi yazmayan süre ("1 sa 6 dk") pace ile tamamlanır.
+function sure(satirlar, km) {
+  const t = satirlar.map((s) => s.text), hepsi = t.join("\n"), mantikli = (s) => s / km >= 150 && s / km <= 1500;
+  const p = hepsi.match(/(?<![\d:])(\d{1,2})[:'’](\d\d)["”]?\s*(?:\/|dk\/|min\/)\s*k[mn]/i), pace = p && +p[1] * 60 + +p[2] >= 150 && +p[1] * 60 + +p[2] <= 1500 ? +p[1] * 60 + +p[2] : null;
+  const aday = [], ekle = (s, tam, puan) => { if (mantikli(s)) aday.push({ s, tam, puan }); };
+  t.forEach((x, i) => {
+    const alt = x + " " + (t[i + 1] || ""), etiket = /s[uüií]{1,3}re|zaman|time|duration/i.test((t[i - 1] || "") + " " + x) && !/ba[sş]lang|start/i.test((t[i - 1] || "") + " " + x);
+    let m;
+    if ((m = x.match(/(\d{1,2})\s*(?:sa|hr|h)\D{0,4}(\d{1,2})\s*(?:dk|m|min)(?![a-zçğıöşü/])/i))) { const sn = alt.match(/(?:dk|m|min)\s+(\d{1,2})\s*(?:sn|s)\b/i); ekle(+m[1].slice(-1) * 3600 + +m[2] * 60 + (sn ? +sn[1] : 0), !!sn, 3); if (m[1].length > 1) ekle(+m[1] * 3600 + +m[2] * 60, false, 1); }
+    else if ((m = alt.match(/(\d{1,3})\s*(?:dk|m|min)\s+(\d{1,2})\s*(?:sn|s)\b/i)) && x.includes(m[1])) ekle(+m[1] * 60 + +m[2], true, 3);
+    else if ((m = x.match(/(\d{1,3})\s*(?:dk|min)(?![a-zçğıöşü/])/i))) ekle(+m[1] * 60, false, 2);
+    for (const c of x.matchAll(/(?<![\d:.,])(\d{1,2}):(\d\d)(?::(\d\d))?(?![\d:])(?!["”]?\s*(?:\/|k[mn]|[ap]m\b))/gi)) {
+      const s = c[3] ? +c[1] * 3600 + +c[2] * 60 + +c[3] : +c[1] * 60 + +c[2];
+      ekle(s, true, c[3] ? 3 : etiket ? 2 : 0); // 0: etiketsiz, yalnızca pace doğrularsa (saat 19:52 olabilir)
+    }
+  });
+  if (pace) {
+    const h = Math.round(pace * km), uyan = aday.filter((a) => Math.abs(a.s - h) / h < (a.puan ? 0.05 : 0.015)).sort((a, b) => b.tam - a.tam || Math.abs(a.s - h) - Math.abs(b.s - h))[0];
+    return { sn: uyan?.tam ? uyan.s : uyan && (h < uyan.s || h > uyan.s + 59) ? uyan.s : h };
+  }
+  return { sn: aday.filter((a) => a.puan).sort((a, b) => b.puan - a.puan || b.tam - a.tam)[0]?.s ?? null };
 }
 
 // Yazıyı okumayı kolaylaştırır: gri ton, koyu ekranda ters renk, uygun boy.
 async function hazirla(file, beyaz) {
   const img = new Image(), src = URL.createObjectURL(file);
   try { img.src = src; await img.decode(); } catch { throw new Error("Bu dosya resim olarak açılamadı"); } finally { URL.revokeObjectURL(src); }
-  const k = Math.min(2, 1200 / img.naturalWidth, 3200 / img.naturalHeight), c = document.createElement("canvas");
+  const k = Math.min(2, 1800 / img.naturalWidth, 3600 / img.naturalHeight), c = document.createElement("canvas");
   c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-  const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0, c.width, c.height);
+  const x = c.getContext("2d", { willReadFrequently: true }); x.fillStyle = "#000"; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); // saydam Strava çıkartması: beyaz yazı koyu zeminde
   const im = x.getImageData(0, 0, c.width, c.height), p = im.data; let t = 0;
   for (let i = 0; i < p.length; i += 4) { const g = p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11; p[i] = p[i + 1] = p[i + 2] = g; t += g; }
   // Fotoğraf üstündeki beyaz yazı: yalnızca çok açık yerler kalsın
@@ -51,7 +74,7 @@ export async function gorselOku(file) {
   for (const beyaz of [false, true]) {
     const { data } = await w.recognize(await hazirla(file, beyaz), {}, { blocks: true });
     const satir = (data.blocks || []).flatMap((b) => b.paragraphs.flatMap((q) => q.lines)).map((l) => ({ text: l.text.trim(), h: l.bbox.y1 - l.bbox.y0 })), yeni = coz(satir);
-    r = { km: yeni.km, day: r?.day || yeni.day, satir };
+    r = { km: yeni.km, sn: yeni.sn, day: r?.day || yeni.day, satir };
     if (r.km) break;
   }
   return r;
