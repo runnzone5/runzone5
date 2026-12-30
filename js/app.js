@@ -233,13 +233,44 @@ function boardActions(d, uid) {
     actions.askRun = (day) => {
       const old = d.runs.filter((x) => x.day === day);
       if (old.length) return toast(`Bu koşun kayıtlı: ${num(sum(old, day, day))} km`);
-      openSheet("Koşuya katıldın mı?", html`<p>${dayText(day, { day: "numeric", month: "long", weekday: "long" })}</p><div class="chips">${[5, 6, 8, 10, 12, 15, 18, 21].map((k) => html`<button type="button" ${act("quickKm", k)}>${k} km</button>`)}</div>${field("Kaç km koştun?", "km", "", html`inputmode="decimal" placeholder="8,5"`)}`, {
-        extra: html`<button type="button" class="btn ghost" ${act("noRun", day)}>Katılmadım</button>`,
-        submit: async (v) => { await api.saveRun({ user_id: uid, km: need(parseKm(v.km), "Mesafeyi sayı olarak yaz, örneğin 8,5"), day, note: "" }); await done("Koşun kaydedildi, eline sağlık!"); },
-      });
+      smartRun(day, true);
     };
     actions.noRun = async (day) => { store.set("rz5-katilmadim-" + uid, [day, ...noRuns()].slice(0, 5).join(",")); sheet.close(); await render(); };
     actions.quickKm = (k) => { $("[name=km]", sheet).value = k; };
+    // Koşu kartı: o günün programındaki gruplar (Salı ve Pazar tempo, Perşembe kulvar) ve "Özel". Grubun km'si ve adı kendiliğinden yazılır.
+    const smartRun = (day, asked) => {
+      let list = [];
+      const say = (g) => `${dayText(day, { weekday: "long" })} · ${g.label}`.slice(0, 200);
+      const paint = () => {
+        const s = (d.sessions || []).find((x) => x.day === day && (!x.group_name || x.group_name === S.me.group_name) && (asked || +new Date(`${day}T${x.start_time || "00:00:00"}+03:00`) <= Date.now()));
+        list = s ? runGroups(s) : [];
+        const last = [...d.log || []].sort((a, b) => a.day < b.day ? 1 : -1).map((r) => list.findIndex((g) => say(g) === r.note)).find((n) => n >= 0);
+        const sel = !list.length || d.runs.some((r) => r.day === day) ? "ozel" : last ?? "";
+        $("#gruplar", sheet).innerHTML = list.length ? html`<legend>${s.title}</legend>${[...list.map((g, n) => [n, g.label, g.sub]), ["ozel", "Özel", "Kendi koşum"]].map(([v, t, sub]) => html`<label class="check"><input type="radio" name="grup" value="${v}" ${v === sel ? html`checked` : ""}><span>${t}${sub && html`<small>${sub}</small>`}</span></label>`)}`.toString() : "";
+        pick(sel);
+      };
+      const pick = (v) => {
+        const own = v === "ozel", g = list[v], km = $("[name=km]", sheet);
+        $("#ozel", sheet).hidden = !own; $("#kmyeri", sheet).hidden = v === "";
+        km.value = g?.km ? num(g.km) : ""; $("#kmnot", sheet).textContent = own ? "" : g?.km ? "Farklı koştuysan değiştir." : g?.lane ? "Isınma ve soğuma dahil toplam km'yi yaz." : "Kaç km koştuğunu yaz.";
+      };
+      openSheet(asked ? "Koşuya katıldın mı?" : "Koşu ekle", html`${asked ? html`<p>${dayText(day, { day: "numeric", month: "long", weekday: "long" })}</p>` : field("Gün", "day", day, html`type="date" max="${isoDay()}"`)}<fieldset id="gruplar"></fieldset>
+        <div id="kmyeri"><label>Mesafe (km)<input name="km" inputmode="decimal" placeholder="8,5" autocomplete="off"><small id="kmnot"></small></label></div>
+        <div id="ozel"><div class="chips">${[5, 6, 8, 10, 12, 15, 18, 21].map((k) => html`<button type="button" ${act("quickKm", k)}>${k} km</button>`)}</div>${field("Not (isteğe bağlı)", "note", "", html`maxlength="200" placeholder="Sahilde kolay koşu"`)}</div>`, {
+        extra: asked && html`<button type="button" class="btn ghost" ${act("noRun", day)}>Katılmadım</button>`,
+        submit: async (v) => {
+          if (list.length && !v.grup) throw new Error("Önce grubunu veya Özel'i seç");
+          const g = list[v.grup]; need(day, "Günü seç"); if (day > isoDay()) throw new Error("İleri bir gün seçilemez");
+          await api.saveRun({ user_id: uid, km: need(parseKm(v.km), "Mesafeyi sayı olarak yaz, örneğin 8,5"), day, note: g ? say(g) : v.note.trim() });
+          await done(asked ? "Koşun kaydedildi, eline sağlık!" : "Koşu kaydedildi");
+        },
+      });
+      $("#gruplar", sheet).onchange = (e) => { $(".err", sheet).textContent = ""; pick(e.target.value); };
+      if (!asked) $("[name=day]", sheet).onchange = (e) => { day = e.target.value; paint(); };
+      paint();
+    };
+    const plain = actions.run;
+    actions.run = (id) => id ? plain(id) : smartRun(isoDay());
   }
   actions.delRun = async (id) => { await api.delRun(+id); await done("Koşu silindi"); };
   actions.best = (k) => {
@@ -326,24 +357,30 @@ function helpCard() {
 }
 // Koşu bitince bildirim gelmese de Pano'da sorulur; ertesi gün sonuna kadar durur. Saatler 18-kosu-sorusu.sql ile aynı.
 const askAt = (s) => +new Date(`${s.day}T${(s.start_time || "21:00").slice(0, 5)}:00+03:00`) + (!s.start_time ? 0 : s.start_time < "12:00" ? 180 : 105) * 6e4;
+// Program metninden seçenek: "6K, 5:15 pace" → 6 km. Kulvarda km yazılmaz, toplamı üye girer.
+const runGroups = (s) => {
+  const thu = dow(s.day) === 4, p = s.plan || (dow(s.day) === 2 ? { type: "tempo", items: TEMPO } : null);
+  if (p?.type === "kulvar" || (!p && thu)) return LANES.map((n) => ({ lane: true, label: `${n + 1}. Kulvar`, sub: (p?.items[n] || "").replace(/\s+/g, " ").slice(0, 90) }));
+  return (p?.items || []).filter((t) => t.trim()).map((t) => { const m = t.match(/(\d+(?:[.,]\d+)?)\s*(?:km|k)(?![a-zçğıöşü])/i); return { label: t.trim(), km: m && parseKm(m[1]) }; });
+};
 const noRuns = () => (store.get("rz5-katilmadim-" + S.me.id) || "").split(",").filter(Boolean);
 function askCard(list, runs) {
   const s = list.filter((x) => (!x.group_name || x.group_name === S.me.group_name) && askAt(x) <= Date.now() && !runs.some((r) => r.day === x.day) && !noRuns().includes(x.day)).at(-1);
-  return s ? html`<aside class="tip in ask"><h3>Koşuya katıldın mı?</h3><p>${s.title}, ${dayText(s.day, { day: "numeric", month: "long", weekday: "long" })}</p><button class="btn" ${act("askRun", s.day)}>Km gir</button><button class="link" ${act("noRun", s.day)}>Katılmadım</button></aside>` : "";
+  return s ? html`<aside class="tip in ask"><h3>Koşuya katıldın mı?</h3><p>${s.title}, ${dayText(s.day, { day: "numeric", month: "long", weekday: "long" })}</p><button class="btn" ${act("askRun", s.day)}>Grubunu seç</button><button class="link" ${act("noRun", s.day)}>Katılmadım</button></aside>` : "";
 }
 
 // Üye ekranları ---------------------------------------------------------------
 const views = {
   async pano() {
-    const [d, ev, an, inf, ses, mine, going] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info(), api.sessions(addDays(isoDay(), -1), addDays(isoDay(), 7)), api.myRaces(), api.going(isoDay(), addDays(isoDay(), 7))]), now = new Date();
+    const [d, ev, an, inf, ses, mine, going] = await Promise.all([api.board(S.me.id, boardFrom()), api.events(), api.announcements(), api.info(), api.sessions(addDays(isoDay(), -21), addDays(isoDay(), 7)), api.myRaces(), api.going(isoDay(), addDays(isoDay(), 7))]), now = new Date();
     const ant = ses.find((s) => (!s.group_name || s.group_name === S.me.group_name) && s.day >= isoDay() && new Date(`${s.day}T${s.start_time || "23:59:00"}+03:00`) > now); goActions(going);
-    raceActions(mine); d.races = raceCard(mine);
+    raceActions(mine); d.races = raceCard(mine); d.sessions = ses;
     boardActions(d, S.me.id); bodyActions(); setUnread(an); newAwards(awards(d.log));
     const codes = inf.codes.filter((c) => !c.valid_until || c.valid_until >= isoDay());
     actions.codes = () => openSheet("İndirim kodları", html`<ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button type="button" class="code" ${act("copyCode", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>`);
     actions.copyCode = async (c) => { await navigator.clipboard.writeText(c); sheet.querySelectorAll(".code").forEach((b) => { $("small", b).textContent = b.dataset.id === c ? "Kopyalandı ✓" : "Kopyala"; }); };
     const next = ev.find((e) => e.joined && new Date(e.starts_at) > new Date());
-    return html`${askCard(ses.filter((s) => s.day <= isoDay()), d.runs)}${helpCard()}${ant && html`<section class="in antrenman"><h2>Sıradaki antrenman</h2><a class="next" href="#program"><strong>${ant.title}</strong><span>${[ant.day === isoDay() ? "Bugün" : ant.day === addDays(isoDay(), 1) ? "Yarın" : dayText(ant.day, { day: "numeric", month: "long", weekday: "long" }), ant.start_time?.slice(0, 5), ant.place].filter(Boolean).join(" · ")}</span></a>${goBox(ant, going.find((x) => x.session_id === ant.id))}</section>`}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${whenE(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<button class="next open" ${act("codes")}><strong>İndirim kodları</strong><span>${codes.length} kod, görmek için dokun</span></button>` : ""}${sponsorView(inf.sponsors)}${socialView(inf.links) || insta}</section>`;
+    return html`${askCard(ses.filter((s) => s.day <= isoDay() && s.day >= addDays(isoDay(), -1)), d.runs)}${helpCard()}${ant && html`<section class="in antrenman"><h2>Sıradaki antrenman</h2><a class="next" href="#program"><strong>${ant.title}</strong><span>${[ant.day === isoDay() ? "Bugün" : ant.day === addDays(isoDay(), 1) ? "Yarın" : dayText(ant.day, { day: "numeric", month: "long", weekday: "long" }), ant.start_time?.slice(0, 5), ant.place].filter(Boolean).join(" · ")}</span></a>${goBox(ant, going.find((x) => x.session_id === ant.id))}</section>`}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${whenE(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<button class="next open" ${act("codes")}><strong>İndirim kodları</strong><span>${codes.length} kod, görmek için dokun</span></button>` : ""}${sponsorView(inf.sponsors)}${socialView(inf.links) || insta}</section>`;
   },
   async program() {
     if (S.prog === "yaris") return html`<section class="in"><h1>Program</h1>${progTabs()}${raceList(await api.races())}</section>`;

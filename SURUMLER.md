@@ -3,6 +3,12 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.22.0 (30 Aralık 2026)
+
+- Akıllı koşu kartı: Salı ve Pazar koşu grupları, Perşembe kulvarları o günün programından gelir; km ve not kendiliğinden yazılır
+- "Özel" seçeneğiyle üye kendi koşusunu girer
+- Kart, üyenin o gün en son seçtiği grubu hatırlar
+
 ## 1.21.2 (29 Aralık 2026)
 
 - Yoklamada Pacer'ların yanında vasfı Sosyal Medya olanlar da görünür
