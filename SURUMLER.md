@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.27.1 (30 Aralık 2026)
+
+- İndirimlerin son günü başka bir yıldaysa yıl da yazılır
+
 ## 1.27.0 (30 Aralık 2026)
 
 - "Nasıl kullanılır?" sayfası (nasil.html): Strava'dan koşu ekleme, grup seçimi ve kurulum; profil, giriş ekranı, Koşu ekle kartı ve misafir sayfasından açılır

@@ -1,5 +1,5 @@
 // Sürüm değişince sw.js içindeki CACHE ve SURUMLER.md de güncellenir.
-export const VERSION = "1.27.0";
+export const VERSION = "1.27.1";
 // Güvenli HTML: ${} içindeki her değer kaçışlanır; iç içe html`` ve diziler olduğu gibi kalır.
 class Safe { constructor(s) { this.s = s; } toString() { return this.s; } }
 const esc = (v) => v instanceof Safe ? v.s : Array.isArray(v) ? v.map(esc).join("")
@@ -99,7 +99,7 @@ export const sponsorView = (list) => list.length ? html`<h2>Sponsorlarımız</h2
   return s.url ? html`<a href="${s.url}" target="_blank" rel="noopener">${body}</a>` : html`<div>${body}</div>`;
 })}</div>` : "";
 export const lines = (t) => (t || "").split("\n").map((x) => x.trim()).filter(Boolean);
-export const until = (d) => d ? `Son gün ${dayText(d)}` : "";
+export const until = (d) => d ? `Son gün ${dayText(d, { day: "numeric", month: "long", ...(d.slice(0, 4) !== isoDay().slice(0, 4) && { year: "numeric" }) })}` : "";
 
 // Ödüller: rozetler saklanmaz, koşu kayıtlarından hesaplanır; kayıt silinirse rozet de gider.
 // Hafta: 2 ayrı günde en az 2 km'lik koşu. Ayda bir hafta mola hakkı seriyi bozmaz, artırmaz da.
