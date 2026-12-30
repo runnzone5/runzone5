@@ -341,3 +341,7 @@ dialog .next { width: 100%; border: 0; font: inherit; text-align: start; }
 #kopya { gap: 24px; }
 .kopya summary { min-height: 44px; padding: 10px 0; color: var(--redt); font-weight: 600; cursor: pointer; }
 .kopya details label { margin-bottom: 12px; }
+.gelisim { margin-top: 24px; }
+.ustbas { padding-top: 12px; }
+.ustbas .link { display: inline-block; }
+.ustbas h1 { margin: 4px 0 0; }

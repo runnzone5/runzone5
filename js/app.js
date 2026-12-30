@@ -74,7 +74,7 @@ const sureOku = (v) => { if (!v.trim()) return null; const s = need(parseTime(v)
 const sureAlani = (sn) => field("Süre (isteğe bağlı)", "sure", sn ? fmtTime(sn) : "", html`inputmode="text" autocomplete="off" placeholder="45:28"`);
 const paceGoster = () => { const k = parseKm($("[name=km]", sheet).value), s = parseTime($("[name=sure]", sheet).value); $("#pace", sheet).textContent = k && s >= 60 ? `Pace ${pace(s, k)}` : ""; };
 const runRow = (r) => html`<li><button type="button" ${act("run", r.id)}><strong>${num(r.km)} km</strong><span>${dayText(r.day, { day: "numeric", month: "long", weekday: "long" })}${r.note && ` · ${r.note}`}</span>${r.seconds && html`<span>${fmtTime(r.seconds)} · ${pace(r.seconds, r.km)}</span>`}</button></li>`;
-function boardView(d, own) {
+function boardView(d, own, sayfa) {
   actions.runs = () => openSheet("Önceki koşular", html`<p class="hint">Düzeltmek için koşuya dokun.</p><ul class="rows">${d.runs.slice(1).map(runRow)}</ul>`);
   const mon = monday(), wk = sum(d.runs, mon, addDays(mon, 6)), mo = sum(d.runs, isoDay().slice(0, 8) + "01");
   const goal = (p) => +(d.goals.find((g) => g.period === p)?.km || 0), gw = goal("week"), gm = goal("month");
@@ -95,20 +95,23 @@ function boardView(d, own) {
       <p class="topla">Toplam <b>${num(list.reduce((t, w) => t + w[1], 0))} km</b></p><div class="bars small ${g ? "goal" : ""}">${list.map(([t, km], i) => html`<div><span>${t}</span><i><b class="${g && km >= g ? "hit" : ""}" style="width:${km / max * 100}%"></b></i><strong>${num(km)} km</strong>${mark(km, !i, g)}</div>`)}</div></section>`;
   };
   actions.ay = (n) => { S.ay = +n; $("#gecmis").outerHTML = gecmis(+n); $(`#gecmis [data-id="${n}"]`).focus({ preventScroll: true }); };
-  return html`<section class="hero"><div class="in">
+  const hero = html`<section class="hero"><div class="in">
       <p>Bu hafta</p><h1>${num(wk)}<small>${gw ? html` / ${num(gw)} km` : " km"}</small></h1>${zones(wk, gw)}
       <p>${rest(wk, gw)}</p>
       <div class="month"><span>Bu ay <b>${num(mo)}${gm ? html` / ${num(gm)}` : ""} km</b></span>${gm || !own ? html`<span>${rest(mo, gm)}</span>` : ""}</div>
       ${(own || can("hedefler")) && html`<button class="btn" ${act("run")}>Koşu ekle</button>`}${own && html`<button class="btn ghost" ${act("goal")}>${gw || gm ? "Hedefimi değiştir" : "Hedefimi belirle"}</button>`}
-    </div></section>
-    ${d.races || ""}${awardView(awards(d.log), own)}
-    <section class="in"><h2>En iyi süreler</h2><div class="bests">${Object.entries(DIST).map(([k, [name, km]]) => {
+    </div></section>`;
+  const iyi = html`<section class="in"><h2>En iyi süreler</h2><div class="bests">${Object.entries(DIST).map(([k, [name, km]]) => {
       const b = d.bests.find((x) => x.distance === k);
       return html`<button ${act("best", k)}><span>${name}</span><strong>${b ? fmtTime(b.seconds) : "Ekle"}</strong><small>${b ? `${fmtTime(Math.round(b.seconds / km))} /km` : "Süre girilmedi"}</small></button>`;
-    })}</div></section>
-    <section class="in"><h2>Son koşu</h2>${d.runs.length ? html`<ul class="rows">${runRow(d.runs[0])}</ul>${d.runs.length > 1 && html`<button class="link" ${act("runs")}>Önceki koşular</button>`}` : empty(own ? "İlk koşunu ekle, haftalık toplamın burada büyüsün." : "Kayıtlı koşu yok.")}</section>
-    ${gecmis(S.ay || 1)}`;
+    })}</div></section>`;
+  const son = html`<section class="in"><h2>Son koşu</h2>${d.runs.length ? html`<ul class="rows">${runRow(d.runs[0])}</ul>${d.runs.length > 1 && html`<button class="link" ${act("runs")}>Önceki koşular</button>`}` : empty(own ? "İlk koşunu ekle, haftalık toplamın burada büyüsün." : "Kayıtlı koşu yok.")}</section>`;
+  // Üye kendi panosunda özeti görür; ayrıntı Gelişimim sayfasındadır. Yönetici üyenin hepsini tek sayfada görür.
+  if (sayfa === "pano") return html`${hero}${son}<section class="in"><a class="next open gelisim" href="#gelisim"><strong>Gelişimim</strong><span>${ozet(d)}</span></a></section>${d.races}`;
+  if (sayfa === "gelisim") return html`${gecmis(S.ay || 1)}${awardView(awards(d.log), true)}${iyi}`;
+  return html`${hero}${awardView(awards(d.log), own)}${iyi}${son}${gecmis(S.ay || 1)}`;
 }
+const ozet = (d) => { const a = awards(d.log); return `${a.streak ? `${a.streak} haftalık seri. ` : ""}Ödüllerin, geçmiş km'lerin ve en iyi sürelerin`; };
 // Yarış takvimi ------------------------------------------------------------
 const kalan = (d) => { const n = daysLeft(d); return n > 0 ? `${n} gün kaldı` : n === 0 ? "Bugün" : "Sürüyor"; };
 function raceActions(list) {
@@ -419,7 +422,11 @@ const views = {
     actions.codes = () => openSheet("İndirim kodları", html`<ul class="rows codes">${codes.map((c) => html`<li><div><strong>${c.race}</strong><span>${[c.discount, until(c.valid_until)].filter(Boolean).join(" · ")}</span>${c.url && html`<a class="link" href="${c.url}" target="_blank" rel="noopener">Siteye git</a>`}</div><button type="button" class="code" ${act("copyCode", c.code)} aria-label="${c.code} kodunu kopyala">${c.code}<small>Kopyala</small></button></li>`)}</ul>`);
     actions.copyCode = async (c) => { await navigator.clipboard.writeText(c); sheet.querySelectorAll(".code").forEach((b) => { $("small", b).textContent = b.dataset.id === c ? "Kopyalandı ✓" : "Kopyala"; }); };
     const next = ev.find((e) => e.joined && new Date(e.starts_at) > new Date());
-    return html`${askCard(ses.filter((s) => s.day <= isoDay() && s.day >= addDays(isoDay(), -1)), d.runs)}${helpCard()}${ant && html`<section class="in antrenman"><h2>Sıradaki antrenman</h2><a class="next" href="#program"><strong>${ant.title}</strong><span>${[ant.day === isoDay() ? "Bugün" : ant.day === addDays(isoDay(), 1) ? "Yarın" : dayText(ant.day, { day: "numeric", month: "long", weekday: "long" }), ant.start_time?.slice(0, 5), ant.place].filter(Boolean).join(" · ")}</span></a>${goBox(ant, going.find((x) => x.session_id === ant.id))}</section>`}${boardView(d, true)}${bodyCard()}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${whenE(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<button class="next open" ${act("codes")}><strong>İndirim kodları</strong><span>${codes.length} kod, görmek için dokun</span></button>` : ""}${sponsorView(inf.sponsors)}${socialView(inf.links) || insta}</section>`;
+    return html`${askCard(ses.filter((s) => s.day <= isoDay() && s.day >= addDays(isoDay(), -1)), d.runs)}${helpCard()}${ant && html`<section class="in antrenman"><h2>Sıradaki antrenman</h2><a class="next" href="#program"><strong>${ant.title}</strong><span>${[ant.day === isoDay() ? "Bugün" : ant.day === addDays(isoDay(), 1) ? "Yarın" : dayText(ant.day, { day: "numeric", month: "long", weekday: "long" }), ant.start_time?.slice(0, 5), ant.place].filter(Boolean).join(" · ")}</span></a>${goBox(ant, going.find((x) => x.session_id === ant.id))}</section>`}${boardView(d, true, "pano")}${next && html`<section class="in"><h2>Sıradaki etkinliğin</h2><a class="next" href="#etkinlikler"><strong>${next.title}</strong><span>${whenE(next.starts_at)}${next.place && ` · ${next.place}`}</span></a></section>`}<section class="in">${codes.length ? html`<button class="next open" ${act("codes")}><strong>İndirim kodları</strong><span>${codes.length} kod, görmek için dokun</span></button>` : ""}${sponsorView(inf.sponsors)}${socialView(inf.links) || insta}</section>`;
+  },
+  async gelisim() {
+    const d = await api.board(S.me.id, boardFrom()); boardActions(d, S.me.id); bodyActions();
+    return html`<section class="in ustbas"><a class="link" href="#pano">‹ Pano</a><h1>Gelişimim</h1></section>${boardView(d, true, "gelisim")}${bodyCard()}`;
   },
   async program() {
     if (S.prog === "yaris") return html`<section class="in"><h1>Program</h1>${progTabs()}${raceList(await api.races())}</section>`;
@@ -938,7 +945,7 @@ function paint(r, body, acts) {
   const tabs = sections().length ? [...TABS, ADM] : TABS, sx = $(".sub")?.scrollLeft || 0;
   const top = String(html`${api.demo && html`<div class="demo"><span>Demo: örnek veriler, yenileyince sıfırlanır</span><button ${act("asMember")}>${S.asMember ? "Admin ol" : "Üye gözüyle bak"}</button></div>`}
     <header class="top"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><button class="me" ${act("profile")} aria-label="Profil ve ayarlar">${S.me.full_name.split(/\s+/).map((x) => x[0]).slice(0, 2).join("")}${myBadge()}</button></div></header>`);
-  const nav = String(html`<nav class="tabs" aria-label="Ana menü">${tabs.map(([k, n, p]) => html`<a href="#${k}" ${(k === "yonetim" ? r.startsWith(k) : r === k) ? html`aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}${k === "duyurular" && S.unread && html`<i class="dot" aria-label="okunmamış"></i>`}</a>`)}</nav>`);
+  const nav = String(html`<nav class="tabs" aria-label="Ana menü">${tabs.map(([k, n, p]) => html`<a href="#${k}" ${(k === "yonetim" ? r.startsWith(k) : r === k || (k === "pano" && r === "gelisim")) ? html`aria-current="page"` : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${n}${k === "duyurular" && S.unread && html`<i class="dot" aria-label="okunmamış"></i>`}</a>`)}</nav>`);
   const same = page.r === r && page.top === top && $(".tabs");
   if (same && page.body === body && page.nav === nav) return;
   if (same) { if (page.body !== body) $("main").innerHTML = body; if (page.nav !== nav) $(".tabs").outerHTML = nav; }
@@ -1000,7 +1007,7 @@ addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.install =
 // Sağa sola kaydırınca alttaki sekmeler arasında geçer. Ekran kenarı telefonun geri hareketine bırakılır.
 let drag = null;
 const dragMain = (x, move) => { const m = $("main"); if (!m) return; m.style.transition = move ? "none" : "transform .2s ease-out, opacity .2s"; m.style.transform = x ? `translateX(${x}px)` : ""; };
-const neighbor = (dir) => { const a = [...document.querySelectorAll(".tabs a")]; return a[a.findIndex((x) => x.hasAttribute("aria-current")) + dir]; };
+const neighbor = (dir) => { const a = [...document.querySelectorAll(".tabs a")]; const i = a.findIndex((x) => x.hasAttribute("aria-current")); return dir < 0 && route() === "gelisim" ? a[i] : a[i + dir]; };
 document.addEventListener("touchstart", (e) => {
   if (drag?.on) dragMain(0);
   const t = e.touches[0]; drag = null;
