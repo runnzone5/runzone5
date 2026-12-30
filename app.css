@@ -105,6 +105,7 @@ fieldset{margin:0;padding:0;border:0}legend{padding:0;margin-bottom:4px;font-wei
 .join h2 { margin-top: 0; }
 .join p { margin-bottom: 14px; }
 .join .btn { width: 100%; }
+.join .btn + .btn { margin-top: 10px; }
 .rows.codes li > button.code { display: grid; grid-template-columns: 1fr; justify-items: center; width: auto; min-height: 56px; padding: 6px 14px; border: 2px dashed var(--red); }
 .ver { margin: 14px 0 0; color: var(--mute); font-size: 14px; text-align: center; }
 .top img { display: block; width: auto; height: 42px; }
@@ -325,3 +326,10 @@ dialog .next { width: 100%; border: 0; font: inherit; text-align: start; }
 .oku label:focus-within { outline: 3px solid #3d8fe0; outline-offset: 2px; }
 #kmyeri label + label, #kmyeri small + label { margin-top: 14px; }
 .oku.mesgul { opacity: .5; pointer-events: none; }
+.rehber ol { margin: 12px 0 0; padding-left: 24px; }
+.rehber ul { list-style: disc; }
+.rehber li::marker { color: var(--redt); font-weight: 600; }
+.rehber img { display: block; width: 100%; max-width: 400px; height: auto; margin: 12px 0 20px; border: 1px solid var(--line); border-radius: 8px; }
+.rehber > p { margin: 8px 0; }
+.rehber > .btn { margin-top: 20px; color: #fff; }
+.hint a { color: var(--redt); }
