@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.23.1 (30 Aralık 2026)
+
+- Düzeltme: Pano "spon is not defined" hatasıyla açılmıyordu
+
 ## 1.23.0 (30 Aralık 2026)
 
 - Pano'da "Son aylarda toplam km": 1, 3, 6, 9 ve 12 ay

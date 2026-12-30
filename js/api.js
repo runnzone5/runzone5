@@ -10,6 +10,7 @@ const TR = [
   [/fetch|network|load failed/i, "Bağlantı kurulamadı, internetini kontrol et"], [/row-level|permission/i, "Bu işlem için yetkin yok"],
   [/check constraint|numeric field/i, "Girilen değer uygun aralıkta değil"],
 ];
+let spon = null; // sponsor listesi: { at, list }
 const ok = (r) => {
   if (!r.error) return r.data;
   const m = r.error.message || "";
