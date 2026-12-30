@@ -32,7 +32,7 @@ async function showList() {
   bar.hidden = true; root.className = "vitrin";
   root.innerHTML = html`<section class="hero"><div class="in"><img src="icons/logo-koyu.png" alt="RunZone5" width="600" height="248"><h1>${v.slogan}</h1>${v.intro && html`<p class="body">${v.intro}</p>`}${join}</div></section><div class="in">
     ${blocks}
-    <div class="join"><h2>Aramıza katıl</h2><p>Kaydını yap, yönetici onaylayınca hepsi açılır.</p>${join}<a class="link" href="./">Zaten üyeyim, giriş yap</a></div></div>`;
+    <div class="join"><h2>Aramıza katıl</h2><p>Kaydını yap, yönetici onaylayınca hepsi açılır.</p>${join}<a class="link" href="./">Zaten üyeyim, giriş yap</a></div><p class="ver"><a href="gizlilik.html">Gizlilik</a></p></div>`;
 }
 async function showForm(other) {
   if (!code) return showList();

@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.24.0 (30 Aralık 2026)
+
+- Gizlilik sayfası (Türkçe ve İngilizce); giriş, profil ve misafir sayfasından açılır
+
 ## 1.23.1 (30 Aralık 2026)
 
 - Düzeltme: Pano "spon is not defined" hatasıyla açılmıyordu
