@@ -69,35 +69,40 @@ const boardFrom = () => { const a = addDays(monday(), -21), b = isoDay().slice(0
 const sum = (runs, from, to = "9999") => runs.reduce((t, r) => r.day >= from && r.day <= to ? t + r.km : t, 0);
 
 const runRow = (r) => html`<li><button type="button" ${act("run", r.id)}><strong>${num(r.km)} km</strong><span>${dayText(r.day, { day: "numeric", month: "long", weekday: "long" })}${r.note && ` · ${r.note}`}</span></button></li>`;
-// Bugünden n ay öncesi; ayın o günü yoksa son günü (31 Mart → 28 Şubat).
-const monthsAgo = (n) => { const t = isoDay(), first = monthStart(t, -n), last = addDays(monthStart(first, 1), -1), d = first.slice(0, 8) + t.slice(8); return d > last ? last : d; };
 function boardView(d, own) {
   actions.runs = () => openSheet("Önceki koşular", html`<p class="hint">Düzeltmek için koşuya dokun.</p><ul class="rows">${d.runs.slice(1).map(runRow)}</ul>`);
   const mon = monday(), wk = sum(d.runs, mon, addDays(mon, 6)), mo = sum(d.runs, isoDay().slice(0, 8) + "01");
   const goal = (p) => +(d.goals.find((g) => g.period === p)?.km || 0), gw = goal("week"), gm = goal("month");
-  const weeks = [0, 1, 2, 3].map((i) => { const m = addDays(mon, -7 * i); return [m, sum(d.runs, m, addDays(m, 6))]; });
-  const max = Math.max(gw, ...weeks.map((w) => w[1]), 1);
   const rest = (km, g) => {
     if (!g) return own ? "Hedefini belirle, ilerlemen burada görünsün" : "Hedef belirlemedi";
     const p = km / g, left = `${num(g - km)} km kaldı`;
     if (!own) return p >= 1 ? "Hedef tamamlandı" : `Hedefe ${left}`;
     return p >= 1 ? "Hedef tuttu, eline sağlık!" : p >= 0.75 ? `Haydi, az kaldı! Son ${num(g - km)} km` : p >= 0.5 ? `Yarıyı geçtin, ${left}` : p > 0 ? `Güzel başladın, ${left}` : `İlk koşunla başla, hedef ${num(g)} km`;
   };
-  const mark = (km, now) => !gw ? "" : km >= gw ? html`<em class="hit">Hedef tuttu</em>` : km >= gw * 0.75 ? html`<em>${now ? "Haydi, az kaldı" : "Çok yaklaştın"}</em>` : now && km > 0 ? html`<em>Devam</em>` : html`<em></em>`;
+  const mark = (km, now, g) => !g ? "" : km >= g ? html`<em class="hit">Hedef tuttu</em>` : km >= g * 0.75 ? html`<em>${now ? "Haydi, az kaldı" : "Çok yaklaştın"}</em>` : now && km > 0 ? html`<em>Devam</em>` : html`<em></em>`;
+  // 1 ay: son 4 hafta. Diğerleri: içinde bulunulan ay dahil ay ay.
+  const gecmis = (n) => {
+    const g = n === 1 ? gw : gm, list = n === 1
+      ? [0, 1, 2, 3].map((i) => { const m = addDays(mon, -7 * i); return [i ? dayText(m, { day: "numeric", month: "short" }) : "Bu hafta", sum(d.log, m, addDays(m, 6))]; })
+      : [...Array(n).keys()].map((i) => { const m = monthStart(isoDay(), -i); return [i ? dayText(m, m.slice(0, 4) === isoDay().slice(0, 4) ? { month: "long" } : { month: "short", year: "numeric" }) : "Bu ay", sum(d.log, m, addDays(monthStart(m, 1), -1))]; });
+    const max = Math.max(g, ...list.map((w) => w[1]), 1);
+    return html`<section class="in" id="gecmis"><h2>${n === 1 ? "Son 4 hafta" : `Son ${n} ay`}</h2><div class="chips per">${[1, 3, 6, 9, 12].map((k) => html`<button ${act("ay", k)} aria-pressed="${String(k === n)}">${k} ay</button>`)}</div>
+      <p class="topla">Toplam <b>${num(list.reduce((t, w) => t + w[1], 0))} km</b></p><div class="bars small ${g ? "goal" : ""}">${list.map(([t, km], i) => html`<div><span>${t}</span><i><b class="${g && km >= g ? "hit" : ""}" style="width:${km / max * 100}%"></b></i><strong>${num(km)} km</strong>${mark(km, !i, g)}</div>`)}</div></section>`;
+  };
+  actions.ay = (n) => { S.ay = +n; $("#gecmis").outerHTML = gecmis(+n); $(`#gecmis [data-id="${n}"]`).focus({ preventScroll: true }); };
   return html`<section class="hero"><div class="in">
       <p>Bu hafta</p><h1>${num(wk)}<small>${gw ? html` / ${num(gw)} km` : " km"}</small></h1>${zones(wk, gw)}
       <p>${rest(wk, gw)}</p>
       <div class="month"><span>Bu ay <b>${num(mo)}${gm ? html` / ${num(gm)}` : ""} km</b></span>${gm || !own ? html`<span>${rest(mo, gm)}</span>` : ""}</div>
       ${(own || can("hedefler")) && html`<button class="btn" ${act("run")}>Koşu ekle</button>`}${own && html`<button class="btn ghost" ${act("goal")}>${gw || gm ? "Hedefimi değiştir" : "Hedefimi belirle"}</button>`}
     </div></section>
-    <section class="in"><h2>Son aylarda toplam km</h2><ul class="ozet">${[1, 3, 6, 9, 12].map((n) => { const km = sum(d.log, addDays(monthsAgo(n), 1), isoDay()); return html`<li><strong>${num(km >= 100 ? Math.round(km) : km)}</strong><span>${n} ay</span></li>`; })}</ul></section>
     ${d.races || ""}${awardView(awards(d.log), own)}
     <section class="in"><h2>En iyi süreler</h2><div class="bests">${Object.entries(DIST).map(([k, [name, km]]) => {
       const b = d.bests.find((x) => x.distance === k);
       return html`<button ${act("best", k)}><span>${name}</span><strong>${b ? fmtTime(b.seconds) : "Ekle"}</strong><small>${b ? `${fmtTime(Math.round(b.seconds / km))} /km` : "Süre girilmedi"}</small></button>`;
     })}</div></section>
     <section class="in"><h2>Son koşu</h2>${d.runs.length ? html`<ul class="rows">${runRow(d.runs[0])}</ul>${d.runs.length > 1 && html`<button class="link" ${act("runs")}>Önceki koşular</button>`}` : empty(own ? "İlk koşunu ekle, haftalık toplamın burada büyüsün." : "Kayıtlı koşu yok.")}</section>
-    <section class="in"><h2>Son 4 hafta</h2><div class="bars small ${gw ? "goal" : ""}">${weeks.map(([m, km]) => html`<div><span>${m === mon ? "Bu hafta" : dayText(m, { day: "numeric", month: "short" })}</span><i><b class="${gw && km >= gw ? "hit" : ""}" style="width:${km / max * 100}%"></b></i><strong>${num(km)} km</strong>${mark(km, m === mon)}</div>`)}</div></section>`;
+    ${gecmis(S.ay || 1)}`;
 }
 // Yarış takvimi ------------------------------------------------------------
 const kalan = (d) => { const n = daysLeft(d); return n > 0 ? `${n} gün kaldı` : n === 0 ? "Bugün" : "Sürüyor"; };

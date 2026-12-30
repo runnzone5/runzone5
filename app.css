@@ -311,10 +311,6 @@ dialog .next { width: 100%; border: 0; font: inherit; text-align: start; }
 #gruplar input:checked { border: 8px solid var(--red); }
 #gruplar .check span { flex: 1; }
 #gruplar .check:has(:checked) span { font-weight: 700; }
-.ozet { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0; padding: 0; list-style: none; border-top: 2px solid var(--ink); }
-.ozet li { padding: 10px 0; }
-.ozet strong { display: block; font: 700 24px/1.1 BC, sans-serif; font-variant-numeric: tabular-nums; }
-.ozet span { color: var(--mute); font-size: 14px; }
 .metin { padding-block: 24px 48px; max-width: 720px; }
 .metin h1 { margin: 12px 0 4px; }
 .metin h2 { margin: 28px 0 8px; }
@@ -323,3 +319,4 @@ dialog .next { width: 100%; border: 0; font: inherit; text-align: start; }
 .metin a { color: var(--redt); }
 .metin article + article { margin-top: 48px; padding-top: 24px; border-top: 2px solid var(--ink); }
 .ver a { color: inherit; }
+.topla { margin: 12px 0 4px; }
