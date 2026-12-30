@@ -247,7 +247,8 @@ function boardActions(d, uid) {
     actions.quickKm = (k) => { $("[name=km]", sheet).value = k; };
     // Koşu kartı: o günün programındaki gruplar (Salı ve Pazar tempo, Perşembe kulvar) ve "Özel". Grubun km'si ve adı kendiliğinden yazılır.
     const smartRun = (day, asked) => {
-      let list = [];
+      let list = [], oku = null; // oku: ekran görüntüsünden gelen km
+      const tam = (k) => String(k).replace(".", ",");
       const say = (g) => `${dayText(day, { weekday: "long" })} · ${g.label}`.slice(0, 200);
       const paint = () => {
         const s = (d.sessions || []).find((x) => x.day === day && (!x.group_name || x.group_name === S.me.group_name) && (asked || +new Date(`${day}T${x.start_time || "00:00:00"}+03:00`) <= Date.now()));
@@ -260,9 +261,9 @@ function boardActions(d, uid) {
       const pick = (v) => {
         const own = v === "ozel", g = list[v], km = $("[name=km]", sheet);
         $("#ozel", sheet).hidden = !own; $("#kmyeri", sheet).hidden = v === "";
-        km.value = g?.km ? num(g.km) : ""; $("#kmnot", sheet).textContent = own ? "" : g?.km ? "Farklı koştuysan değiştir." : g?.lane ? "Isınma ve soğuma dahil toplam km'yi yaz." : "Kaç km koştuğunu yaz.";
+        km.value = oku ? tam(oku) : g?.km ? num(g.km) : ""; $("#kmnot", sheet).textContent = oku ? "Görüntüden okundu, doğruysa kaydet." : own ? "" : g?.km ? "Farklı koştuysan değiştir." : g?.lane ? "Isınma ve soğuma dahil toplam km'yi yaz." : "Kaç km koştuğunu yaz.";
       };
-      openSheet(asked ? "Koşuya katıldın mı?" : "Koşu ekle", html`${asked ? html`<p>${dayText(day, { day: "numeric", month: "long", weekday: "long" })}</p>` : field("Gün", "day", day, html`type="date" max="${isoDay()}"`)}<fieldset id="gruplar"></fieldset>
+      openSheet(asked ? "Koşuya katıldın mı?" : "Koşu ekle", html`${asked ? html`<p>${dayText(day, { day: "numeric", month: "long", weekday: "long" })}</p>` : field("Gün", "day", day, html`type="date" max="${isoDay()}"`)}<label class="btn ghost oku"><span>Strava görüntüsünden doldur</span><input type="file" name="gorsel" accept="image/*"></label><p class="hint" id="okunan" role="status">Koşunun Strava, Garmin veya saat uygulamasındaki ekran görüntüsünü seç, km kendiliğinden yazılsın. Görüntü telefonundan çıkmaz.</p><fieldset id="gruplar"></fieldset>
         <div id="kmyeri"><label>Mesafe (km)<input name="km" inputmode="decimal" placeholder="8,5" autocomplete="off"><small id="kmnot"></small></label></div>
         <div id="ozel"><div class="chips">${[5, 6, 8, 10, 12, 15, 18, 21].map((k) => html`<button type="button" ${act("quickKm", k)}>${k} km</button>`)}</div>${field("Not (isteğe bağlı)", "note", "", html`maxlength="200" placeholder="Sahilde kolay koşu"`)}</div>`, {
         extra: asked && html`<button type="button" class="btn ghost" ${act("noRun", day)}>Katılmadım</button>`,
@@ -274,6 +275,17 @@ function boardActions(d, uid) {
         },
       });
       $("#gruplar", sheet).onchange = (e) => { $(".err", sheet).textContent = ""; pick(e.target.value); };
+      $("[name=gorsel]", sheet).onchange = async (e) => {
+        const file = e.target.files[0], box = $("#okunan", sheet), lab = $(".oku", sheet); e.target.value = ""; if (!file) return;
+        lab.classList.add("mesgul"); box.textContent = "Okunuyor… İlk seferde birkaç saniye sürebilir.";
+        try {
+          const r = await (await import("./oku.js")).gorselOku(file); if (!box.isConnected) return;
+          if (!r.km) { box.textContent = "Km okunamadı. Km'nin göründüğü bir ekran görüntüsü seç veya elle yaz."; return; }
+          const secili = $("[name=grup]:checked", sheet)?.value; oku = r.km;
+          if (!asked && r.day && r.day !== day) { day = r.day; $("[name=day]", sheet).value = day; paint(); } else pick(list.length ? secili ?? "" : "ozel");
+          box.textContent = `${tam(r.km)} km okundu${r.day ? `, ${dayText(r.day)}` : ""}.${asked && r.day && r.day !== day ? ` Dikkat: Bu koşu ${dayText(day)} için değil gibi görünüyor.` : list.length && !$("[name=grup]:checked", sheet) ? " Şimdi grubunu seç." : ""}`;
+        } catch (err) { if (box.isConnected) box.textContent = err.message; } finally { lab.classList.remove("mesgul"); }
+      };
       if (!asked) $("[name=day]", sheet).onchange = (e) => { day = e.target.value; paint(); };
       paint();
     };

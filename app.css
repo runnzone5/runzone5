@@ -320,3 +320,7 @@ dialog .next { width: 100%; border: 0; font: inherit; text-align: start; }
 .metin article + article { margin-top: 48px; padding-top: 24px; border-top: 2px solid var(--ink); }
 .ver a { color: inherit; }
 .topla { margin: 12px 0 4px; }
+.oku { position: relative; cursor: pointer; text-align: center; }
+.oku input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.oku:focus-within { outline: 3px solid #3d8fe0; outline-offset: 2px; }
+.oku.mesgul { opacity: .5; pointer-events: none; }

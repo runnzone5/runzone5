@@ -3,6 +3,10 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.25.0 (30 Aralık 2026)
+
+- Koşu kartında "Strava görüntüsünden doldur": seçilen ekran görüntüsünden km ve tarih okunur, üye kontrol edip kaydeder. Görüntü telefondan çıkmaz (vendor/ocr, Tesseract, Apache-2.0)
+
 ## 1.24.1 (30 Aralık 2026)
 
 - "Son aylarda toplam km" bölümü kalktı; "Son 4 hafta" 1, 3, 6, 9 ve 12 ay düğmeleriyle değişir
