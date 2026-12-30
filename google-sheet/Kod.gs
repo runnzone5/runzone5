@@ -15,6 +15,7 @@ const SEKMELER = {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('RunZone5')
     .addItem('Şimdi güncelle', 'simdiGuncelle')
+    .addItem('Şimdi yedek al', 'simdiYedekle')
     .addItem('Uygulamaya bağla', 'bagla')
     .addToUi();
 }
@@ -38,7 +39,33 @@ function zamanlayiciKur() {
 
 function kontrol() {
   const anahtar = PropertiesService.getScriptProperties().getProperty('ANAHTAR');
-  if (anahtar && sor_('export_due', anahtar)) yaz_(getir_(anahtar));
+  if (!anahtar) return;
+  if (sor_('export_due', anahtar)) yaz_(getir_(anahtar));
+  // Her haftanın ilk çalışmasında (Pazartesi 00.00'dan sonra) tarihli yedek
+  const p = PropertiesService.getScriptProperties(), hafta = Utilities.formatDate(new Date(), 'Europe/Istanbul', "YYYY-'W'ww");
+  if (p.getProperty('YEDEK_HAFTA') !== hafta) yedekle_(anahtar, () => p.setProperty('YEDEK_HAFTA', hafta));
+}
+
+function simdiYedekle() {
+  const anahtar = PropertiesService.getScriptProperties().getProperty('ANAHTAR');
+  if (!anahtar) throw new Error('Önce menüden RunZone5 > Uygulamaya bağla adımını yap');
+  SpreadsheetApp.getActiveSpreadsheet().toast(yedekle_(anahtar) + ' Drive\'ına kaydedildi', 'RunZone5', 10);
+}
+
+/** Uygulamadaki bütün kayıtların o anki kopyası: Drive'da ayrı, tarihli bir dosya. Her bölüm bir sekme. */
+function yedekle_(anahtar, alindi) {
+  const veri = sor_('backup_data', anahtar), ad = 'RunZone5 Yedek ' + Utilities.formatDate(new Date(), 'Europe/Istanbul', 'yyyy-MM-dd HH.mm');
+  if (alindi) alindi(); // yazarken hata olursa 5 dakikada bir yeni dosya açılmasın; hata e-postayla gelir
+  const ss = SpreadsheetApp.create(ad), ilk = ss.getSheets()[0];
+  Object.keys(veri).forEach((k) => {
+    const baslik = veri[k].length ? Object.keys(veri[k][0]) : ['kayıt yok'];
+    sekmeYaz_(ss, k, baslik, veri[k].map((s) => baslik.map((b) => {
+      const v = s[b] !== null && typeof s[b] === 'object' ? JSON.stringify(s[b]) : s[b];
+      return typeof v === 'string' && v.length > 49000 ? 'çok uzun, yedeklenmedi' : v;
+    })));
+  });
+  ss.deleteSheet(ilk);
+  return ad;
 }
 
 function simdiGuncelle() {
@@ -93,6 +120,9 @@ function sekmeYaz_(ss, ad, baslik, satirlar) {
   // Kişinin yazdığı metin formül olarak çalışmasın
   const satir = satirlar.map((s) => baslik.map((_, i) => s[i] === undefined ? null : s[i]).map((v) => v === null ? '' : typeof v === 'string' && /^[=+\-@]/.test(v) ? "'" + v : v));
   const sh = ss.getSheetByName(ad) || ss.insertSheet(ad);
+  // Yeni sekme 1000 satır, 26 sütundur; sığmazsa büyüt
+  if (sh.getMaxRows() < satir.length + 1) sh.insertRowsAfter(sh.getMaxRows(), satir.length + 1 - sh.getMaxRows());
+  if (sh.getMaxColumns() < baslik.length) sh.insertColumnsAfter(sh.getMaxColumns(), baslik.length - sh.getMaxColumns());
   sh.getRange(1, 1, sh.getMaxRows(), baslik.length).clearContent(); // sağdaki sütunlara yazılan notlara dokunmaz
   sh.getRange(1, 1, satir.length + 1, baslik.length).setValues([baslik].concat(satir));
   sh.getRange(1, 1, 1, baslik.length).setFontWeight('bold').setBackground('#17181c').setFontColor('#ffffff');

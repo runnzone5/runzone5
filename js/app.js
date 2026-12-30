@@ -69,6 +69,8 @@ const boardFrom = () => { const a = addDays(monday(), -21), b = isoDay().slice(0
 const sum = (runs, from, to = "9999") => runs.reduce((t, r) => r.day >= from && r.day <= to ? t + r.km : t, 0);
 
 const runRow = (r) => html`<li><button type="button" ${act("run", r.id)}><strong>${num(r.km)} km</strong><span>${dayText(r.day, { day: "numeric", month: "long", weekday: "long" })}${r.note && ` · ${r.note}`}</span></button></li>`;
+// Bugünden n ay öncesi; ayın o günü yoksa son günü (31 Mart → 28 Şubat).
+const monthsAgo = (n) => { const t = isoDay(), first = monthStart(t, -n), last = addDays(monthStart(first, 1), -1), d = first.slice(0, 8) + t.slice(8); return d > last ? last : d; };
 function boardView(d, own) {
   actions.runs = () => openSheet("Önceki koşular", html`<p class="hint">Düzeltmek için koşuya dokun.</p><ul class="rows">${d.runs.slice(1).map(runRow)}</ul>`);
   const mon = monday(), wk = sum(d.runs, mon, addDays(mon, 6)), mo = sum(d.runs, isoDay().slice(0, 8) + "01");
@@ -88,6 +90,7 @@ function boardView(d, own) {
       <div class="month"><span>Bu ay <b>${num(mo)}${gm ? html` / ${num(gm)}` : ""} km</b></span>${gm || !own ? html`<span>${rest(mo, gm)}</span>` : ""}</div>
       ${(own || can("hedefler")) && html`<button class="btn" ${act("run")}>Koşu ekle</button>`}${own && html`<button class="btn ghost" ${act("goal")}>${gw || gm ? "Hedefimi değiştir" : "Hedefimi belirle"}</button>`}
     </div></section>
+    <section class="in"><h2>Son aylarda toplam km</h2><ul class="ozet">${[1, 3, 6, 9, 12].map((n) => { const km = sum(d.log, addDays(monthsAgo(n), 1), isoDay()); return html`<li><strong>${num(km >= 100 ? Math.round(km) : km)}</strong><span>${n} ay</span></li>`; })}</ul></section>
     ${d.races || ""}${awardView(awards(d.log), own)}
     <section class="in"><h2>En iyi süreler</h2><div class="bests">${Object.entries(DIST).map(([k, [name, km]]) => {
       const b = d.bests.find((x) => x.distance === k);
@@ -779,7 +782,8 @@ async function shrink(file) {
     const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-    const d = c.toDataURL("image/png"); if (d.length < 190000) return d;
+    // Safari webp üretemezse png döner; küçük olan gider.
+    const d = [c.toDataURL("image/webp", 0.85), c.toDataURL("image/png")].filter((x) => /^data:image\/(webp|png)/.test(x)).sort((a, b) => a.length - b.length)[0]; if (d.length < 190000) return d;
   }
   throw new Error("Logo çok büyük, daha sade bir dosya dene");
 }

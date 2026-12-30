@@ -3,6 +3,12 @@
 Numara `BÜYÜK.YENİ.DÜZELTME` biçimindedir: `1.0.1` düzeltme, `1.1.0` yeni özellik, `2.0.0` kullanımı değiştiren büyük yenilik.
 Yeni sürümde üç yer güncellenir: `js/util.js` (VERSION), `sw.js` (CACHE) ve bu dosya.
 
+## 1.23.0 (30 Aralık 2026)
+
+- Pano'da "Son aylarda toplam km": 1, 3, 6, 9 ve 12 ay
+- Haftalık tam yedek: Google Sheet'teki kod her hafta Drive'a tarihli ayrı dosya kaydeder
+- Sponsor logoları hafifletildi, daha seyrek indirilir; eski sistem günlüğü her gece temizlenir
+
 ## 1.22.0 (30 Aralık 2026)
 
 - Akıllı koşu kartı: Salı ve Pazar koşu grupları, Perşembe kulvarları o günün programından gelir; km ve not kendiliğinden yazılır

@@ -97,8 +97,10 @@ export async function create() {
       : sb.from("goals").delete().in("user_id", users).eq("period", period))),
 
     info: async () => {
-      const [a, s, c, l] = await Promise.all([sb.from("site_info").select("*").maybeSingle(), sb.from("sponsors").select("*").order("sort").order("id"), sb.from("race_codes").select("*").order("valid_until").order("id"), sb.from("social_links").select("*")]);
-      return { about: "", ...ok(a), sponsors: ok(s), codes: ok(c), links: ok(l) };
+      // Logolar ağır: 10 dakikada bir indirilir, Pano her çizildiğinde değil.
+      if (!spon || Date.now() - spon.at > 6e5) spon = { at: Date.now(), list: ok(await sb.from("sponsors").select("*").order("sort").order("id")) };
+      const [a, c, l] = await Promise.all([sb.from("site_info").select("*").maybeSingle(), sb.from("race_codes").select("*").order("valid_until").order("id"), sb.from("social_links").select("*")]);
+      return { about: "", ...ok(a), sponsors: spon.list, codes: ok(c), links: ok(l) };
     },
     saveAbout: async (about) => ok(await sb.from("site_info").update({ about }).eq("id", true)),
     saveInfo: async (v) => ok(await sb.from("site_info").update(v).eq("id", true)),
@@ -108,7 +110,7 @@ export async function create() {
       if (off.length) ok(await sb.from("social_links").delete().in("kind", off));
     },
     saveCode: save("race_codes"), delCode: del("race_codes"),
-    saveSponsor: save("sponsors"), delSponsor: del("sponsors"),
+    saveSponsor: (v) => { spon = null; return save("sponsors")(v); }, delSponsor: (v) => { spon = null; return del("sponsors")(v); },
 
     going: async (from, to) => ok(await sb.rpc("list_going", { p_from: from, p_to: to })), setGoing: async (id, on) => ok(await sb.rpc("set_going", { p_session: id, p_on: on })),
     roll: async (id) => ok(await sb.rpc("roll", { p_session: id })), setCame: async (id, user, on) => ok(await sb.rpc("set_came", { p_session: id, p_user: user, p_on: on })),
