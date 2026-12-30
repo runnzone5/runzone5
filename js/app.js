@@ -556,11 +556,36 @@ const views = {
       });
       $("[name=from]", sheet).onchange = (e) => sheet.querySelectorAll("[data-dow]").forEach((x) => { const h = boxes(e.target.value, +x.dataset.dow); x.innerHTML = Array.isArray(h) ? h.join("") : h; });
     };
+    // Haftayı kopyala: her günün en son programı seçilen haftaya gelir, kaydetmeden önce düzeltilir.
+    actions.copyWeek = () => {
+      const starts = [...Array(8).keys()].map((n) => addDays(monday(today), 7 * n)), has = new Set(list.map((s) => s.day));
+      const rows = (from) => [1, 2, 3, 4, 5, 6, 0].flatMap((w) => {
+        const day = addDays(from, (w + 6) % 7); if (day < today) return [];
+        const old = list.filter((s) => dow(s.day) === w && s.day < day && (w in FIXED || s.day >= addDays(day, -7))), src = old.pop()?.day;
+        return src ? list.filter((s) => s.day === src).map((s) => ({ ...s, src, day, full: has.has(day) })) : [];
+      });
+      const free = (f) => rows(f).some((r) => !r.full), sel = starts.find((f) => free(f) && !list.some((s) => s.day >= today && s.day >= f && s.day <= addDays(f, 6))) || starts.find(free);
+      if (!sel) return toast("Kopyalanacak program yok. Önce bir hafta gir.");
+      let cur;
+      const draw = (from) => { cur = rows(from); $("#kopya", sheet).innerHTML = html`${cur.length ? cur.map((s, i) => { const lane = s.plan?.type === "kulvar" || (!s.plan && dow(s.day) === 4);
+        return html`<fieldset class="bulk"><legend>${dayText(s.day, { day: "numeric", month: "long", weekday: "long" })}</legend>${s.full ? html`<p class="hint">Girilmiş, değişmez.</p>` : html`<label class="day"><input type="checkbox" name="k${i}" checked><span>Ekle<small>${dayText(s.src)} programından${s.group_name ? `, ${s.group_name} grubu` : ""}</small></span></label><div class="kopya">${field("Program adı", "t" + i, s.title, html`maxlength="120"`)}<div class="two">${field("Saat", "h" + i, s.start_time?.slice(0, 5), T("time"))}${field("Yer", "p" + i, s.place, html`maxlength="200"`)}</div>${lane ? html`<details><summary>Kulvarları düzenle</summary>${LANES.map((n) => area(`${n + 1}. Kulvar`, `l${i}_${n}`, s.plan?.items[n] || "", 2000))}</details>` : s.plan ? area("Gruplar (her satıra bir grup)", "g" + i, s.plan.items.join("\n"), 1000) : ""}</div>`}</fieldset>`; }) : html`<p class="hint">Bu haftaya kopyalanacak gün yok.</p>`}`.toString(); };
+      openSheet("Haftayı kopyala", html`${select("Hangi haftaya", "from", starts.map((f) => [f, spanText("week", f)]), sel)}<p class="hint">Her günün en son programı aşağıya geldi. Değişeni düzelt, istemediğin günün işaretini kaldır.</p><div id="kopya"></div>`, {
+        submit: async (v) => {
+          const out = cur.flatMap((s, i) => s.full || !v["k" + i] ? [] : [{ day: s.day, title: need(v["t" + i].trim(), "Program adını yaz"), start_time: v["h" + i] || null, place: v["p" + i].trim(), detail: s.detail || "", group_name: s.group_name || null,
+            plan: `l${i}_0` in v ? { type: "kulvar", items: LANES.map((n) => v[`l${i}_${n}`].replace(/\r/g, "").trim()) } : "g" + i in v ? { type: "tempo", items: need(lines(v["g" + i]).length && lines(v["g" + i]), "En az bir grup yaz") } : null }]);
+          if (!out.length) throw new Error("En az bir gün işaretle");
+          await api.addSessions(out); await done(`${out.length} program eklendi`);
+        },
+      });
+      draw(sel);
+      $("[name=from]", sheet).onchange = (e) => draw(e.target.value);
+      $("#kopya", sheet).addEventListener("change", (e) => { if (/^k\d+$/.test(e.target.name)) $(".kopya", e.target.closest("fieldset")).hidden = !e.target.checked; });
+    };
     actions.delSession = (id) => ask("Programı sil", "Program üyelerin ekranından kalkar.", "Sil", async () => { await api.delSession(+id); await done("Program silindi"); });
     const next = list.filter((s) => s.day >= today), days = new Set(next.map((s) => s.day));
     const open = [...Array(28).keys()].map((i) => addDays(today, i)).filter((d) => dow(d) in FIXED && !days.has(d)).map((day) => ({ day, open: true }));
     const all = [...next, ...open].sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-    return html`<section class="in">${adminNav("yonetim-program")}<h1>Program</h1>${progTabs()}<div class="btns"><button class="btn" ${act("bulk", "week")}>Haftalık gir</button><button class="btn" ${act("bulk", "month")}>Aylık gir</button><button class="btn ghost" ${act("newSession")}>Tek gün ekle</button></div><p class="hint">Boş günleri üyeler görmez.</p>
+    return html`<section class="in">${adminNav("yonetim-program")}<h1>Program</h1>${progTabs()}<div class="btns"><button class="btn" ${act("copyWeek")}>Haftayı kopyala</button><button class="btn ghost" ${act("bulk", "week")}>Haftalık gir</button><button class="btn ghost" ${act("bulk", "month")}>Aylık gir</button><button class="btn ghost" ${act("newSession")}>Tek gün ekle</button></div><p class="hint">Boş günleri üyeler görmez.</p>
       <ul class="prog">${all.map((s) => s.open ? html`<li class="blank"><div>${dateHead(s.day)}<p class="meta">Henüz girilmedi</p></div><button class="btn ghost" ${act("newSession", s.day)}>Programı gir</button></li>` : sessionItem(s, true))}</ul>${pastSessions(list.filter((s) => s.day < today), true)}</section>`;
   },
   async "yonetim-duyurular"() {
