@@ -333,3 +333,4 @@ dialog .next { width: 100%; border: 0; font: inherit; text-align: start; }
 .rehber > p { margin: 8px 0; }
 .rehber > .btn { margin-top: 20px; color: #fff; }
 .hint a { color: var(--redt); }
+.guest .btn + .btn { margin-top: 10px; }
